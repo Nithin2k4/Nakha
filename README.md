@@ -59,6 +59,7 @@ There is no automated test-suite script yet. Before publishing, run:
 npm run lint
 npm run build
 npm run preview
+
 ```
 
 ## Packages
@@ -87,8 +88,11 @@ transitive dependencies.
 index.html                 HTML entry point and page metadata
 src/App.tsx                Storefront, product data, filters, and bag preview
 src/App.css                Storefront and responsive component styles
+src/ShippingPage.tsx       Shipping information page
+src/shipping.html          Shipping page entry point
 src/index.css              Global styles and lilac theme colors
 src/main.tsx               React application entry point
+src/shipping.tsx           Shipping page entry point
 public/images/brand/       Nakha logo and "What's in the box" image
 public/images/products/    Product and hero photography
 ```
@@ -99,7 +103,10 @@ public/images/products/    Product and hero photography
   and can be edited in `src/App.tsx`.
 - The shopping bag supports adding products and changing quantities in the
   browser. It is a preview only; orders and payment are not processed.
-- Checkout, shipping, returns, and full brand-story content are not configured.
+- The shipping page lists India and international delivery coverage, 5–7
+  business-day estimates, destination-based quotes, and the no-COD policy.
+- Checkout, online payment, returns, and full brand-story content are not
+  configured.
 - The supplied product archive has eleven distinct design images for twelve
   listings. Ruby Solstice temporarily reuses the Velvet Rouge photo until its
   own product photo is provided.
@@ -122,5 +129,7 @@ git push
 
 The public storefront is at
 `https://nithin2k4.github.io/Nakha/dist/`; the root Pages URL redirects there.
+Shipping information is at
+`https://nithin2k4.github.io/Nakha/dist/shipping.html`.
 GitHub Pages updates automatically after the push. No environment variables or
 backend services are required for this storefront preview.

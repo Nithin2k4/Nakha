@@ -544,12 +544,30 @@ function App() {
           <h2>Leave a little <em>sparkle</em> wherever you go.</h2>
           <a className="button button-light" href="#shop">Find your set <ArrowIcon /></a>
         </section>
+
+        <section className="shipping-summary" aria-labelledby="shipping-summary-title">
+          <div className="shipping-summary-copy">
+            <p className="eyebrow"><Sparkle /> Shipping across India &amp; beyond</p>
+            <h2 id="shipping-summary-title">A little luster, delivered.</h2>
+            <p>
+              Estimated delivery is 5–7 business days for India and international
+              destinations. Charges vary by destination and are quoted separately.
+              Cash on delivery is not available.
+            </p>
+          </div>
+          <a className="shipping-summary-link" href="./shipping.html">
+            See shipping details <ArrowIcon />
+          </a>
+        </section>
       </main>
 
       <footer className="site-footer">
         <a className="footer-wordmark" href="#top">NAKHA</a>
         <span className="footer-tagline">The Beautiful Luster</span>
         <p>Made for your kind of lovely.</p>
+        <a className="footer-shipping" href="./shipping.html">
+          Shipping details <ArrowIcon />
+        </a>
         <a
           className="footer-social"
           href="https://www.instagram.com/nakha_tbl_10/"
@@ -618,7 +636,10 @@ function App() {
                 </div>
                 <div className="cart-summary">
                   <div><span>Subtotal</span><strong>{formatPrice(cartTotal)}</strong></div>
-                  <p>Shipping and payment details will be added when checkout is set up.</p>
+                  <p>
+                    Shipping charges vary by destination and are quoted separately.{' '}
+                    <a href="./shipping.html">See shipping details</a>. Checkout is not yet available.
+                  </p>
                   <button className="checkout-button" type="button" disabled>
                     Checkout coming soon
                   </button>
