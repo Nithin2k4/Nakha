@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+import CheckoutPanel from './CheckoutPanel'
+import { checkoutApiBaseUrl, hasCheckoutBuildConfig } from './checkoutConfig'
 
 type Category = 'All designs' | 'Everyday' | 'Shimmer' | 'Statement'
 
@@ -169,6 +171,10 @@ function App() {
   const [cart, setCart] = useState<CartLine[]>([])
   const [cartOpen, setCartOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [checkoutAvailable, setCheckoutAvailable] = useState(false)
+  const [checkoutKeyId, setCheckoutKeyId] = useState('')
+  const [checkoutStatusMessage, setCheckoutStatusMessage] = useState('')
 
   useEffect(() => {
     if (!introVisible) return
@@ -180,6 +186,41 @@ function App() {
 
     return () => window.clearTimeout(timer)
   }, [introVisible])
+
+  useEffect(() => {
+    if (!cartOpen) return
+    if (!hasCheckoutBuildConfig) {
+      return
+    }
+
+    const controller = new AbortController()
+
+    fetch(`${checkoutApiBaseUrl}/api/checkout-status`, { signal: controller.signal })
+      .then(async (response) => {
+        const payload: unknown = await response.json()
+        if (!response.ok || !payload || typeof payload !== 'object') {
+          throw new Error('Checkout setup is temporarily unavailable.')
+        }
+        const enabled = 'enabled' in payload && payload.enabled === true
+        const keyId = 'keyId' in payload && typeof payload.keyId === 'string'
+          ? payload.keyId
+          : ''
+        setCheckoutAvailable(enabled && Boolean(keyId))
+        setCheckoutKeyId(keyId)
+        setCheckoutStatusMessage(
+          enabled && keyId ? '' : 'Checkout is being set up. Please try again later.',
+        )
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return
+        console.error('Could not check checkout availability.', error)
+        setCheckoutAvailable(false)
+        setCheckoutKeyId('')
+        setCheckoutStatusMessage('Checkout is temporarily unavailable. Please try again later.')
+      })
+
+    return () => controller.abort()
+  }, [cartOpen])
 
   const visibleProducts = useMemo(() => {
     const query = searchText.trim().toLowerCase()
@@ -208,6 +249,18 @@ function App() {
     setIntroVisible(false)
   }
 
+  const openCart = () => {
+    setCheckoutAvailable(false)
+    setCheckoutKeyId('')
+    setCheckoutStatusMessage('')
+    setCartOpen(true)
+  }
+
+  const closeCart = () => {
+    setCartOpen(false)
+    setCheckoutOpen(false)
+  }
+
   const addToCart = (productId: number) => {
     setCart((currentCart) => {
       const existingLine = currentCart.find((line) => line.productId === productId)
@@ -222,7 +275,7 @@ function App() {
 
       return [...currentCart, { productId, quantity: 1 }]
     })
-    setCartOpen(true)
+    openCart()
   }
 
   const changeQuantity = (productId: number, change: number) => {
@@ -290,7 +343,7 @@ function App() {
           className="bag-button"
           type="button"
           aria-label={`Open shopping bag, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
-          onClick={() => setCartOpen(true)}
+          onClick={openCart}
         >
           <span className="bag-label">Your bag</span>
           <BagIcon />
@@ -551,7 +604,10 @@ function App() {
             <h2 id="shipping-summary-title">A little luster, delivered.</h2>
             <p>
               Estimated delivery is 5–7 business days for India and international
-              destinations. Charges vary by destination and are quoted separately.
+              destinations.{' '}
+              {checkoutAvailable
+                ? 'Domestic courier rates are shown at checkout; international orders are quoted separately.'
+                : 'Shipping rates are being configured; international orders are quoted separately.'}{' '}
               Cash on delivery is not available.
             </p>
           </div>
@@ -580,7 +636,7 @@ function App() {
       </footer>
 
       {cartOpen && (
-        <div className="cart-layer" onClick={() => setCartOpen(false)}>
+        <div className="cart-layer" onClick={closeCart}>
           <aside
             className="cart-drawer"
             role="dialog"
@@ -597,7 +653,7 @@ function App() {
                 className="close-button"
                 type="button"
                 aria-label="Close shopping bag"
-                onClick={() => setCartOpen(false)}
+                onClick={closeCart}
               >
                 ×
               </button>
@@ -637,16 +693,45 @@ function App() {
                 <div className="cart-summary">
                   <div><span>Subtotal</span><strong>{formatPrice(cartTotal)}</strong></div>
                   <p>
-                    Shipping charges vary by destination and are quoted separately.{' '}
-                    <a href="./shipping.html">See shipping details</a>. Checkout is not yet available.
+                    {checkoutAvailable
+                      ? 'Domestic shipping is calculated from your destination. Online checkout supports one set per order in India.'
+                      : 'Domestic shipping rates are being configured. Online checkout supports one set per order in India.'}{' '}
+                    <a href="./shipping.html">See shipping details</a>.
                   </p>
-                  <button className="checkout-button" type="button" disabled>
+                  {cartCount !== 1 && (
+                    <p className="checkout-status-note">
+                      Checkout currently supports one set per order. Adjust your bag to continue.
+                    </p>
+                  )}
+                  {!hasCheckoutBuildConfig && (
+                    <p className="checkout-status-note">
+                      Checkout is being set up. Please try again later.
+                    </p>
+                  )}
+                  {checkoutStatusMessage && (
+                    <p className="checkout-status-note">{checkoutStatusMessage}</p>
+                  )}
+                  <button
+                    className="checkout-button"
+                    type="button"
+                    disabled={!checkoutAvailable || cartCount !== 1}
+                    onClick={() => setCheckoutOpen((current) => !current)}
+                  >
                     Checkout
                   </button>
-                  <button className="continue-shopping" type="button" onClick={() => setCartOpen(false)}>
+                  <button className="continue-shopping" type="button" onClick={closeCart}>
                     Continue exploring
                   </button>
                 </div>
+                {checkoutOpen && cartCount === 1 && cartProducts[0] && (
+                  <CheckoutPanel
+                    available={checkoutAvailable}
+                    publicKeyId={checkoutKeyId}
+                    productId={cartProducts[0].productId}
+                    productName={cartProducts[0].product.name}
+                    onClose={() => setCheckoutOpen(false)}
+                  />
+                )}
               </>
             ) : (
               <div className="cart-empty">
@@ -656,7 +741,7 @@ function App() {
                 <button
                   className="button button-dark"
                   type="button"
-                  onClick={() => setCartOpen(false)}
+                  onClick={closeCart}
                 >
                   Explore designs <ArrowIcon />
                 </button>

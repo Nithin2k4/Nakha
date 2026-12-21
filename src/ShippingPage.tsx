@@ -47,8 +47,9 @@ export default function ShippingPage() {
             <span>03</span>
             <h2>Shipping charges</h2>
             <p>
-              Charges vary by destination and are quoted separately. Estimates
-              are based on Uppal, Hyderabad — 500098.
+              Domestic courier rates are shown at checkout when online checkout
+              is available. International shipping is quoted separately.
+              Estimates are based on Uppal, Hyderabad — 500098.
             </p>
           </article>
           <article className="shipping-detail-card">
@@ -59,8 +60,11 @@ export default function ShippingPage() {
         </div>
 
         <p className="shipping-page-note">
-          Shipping charges will be shared separately. Checkout and online
-          payment are not available on the site yet.
+          Online payment is required for domestic checkout; cash on delivery is
+          not available. For an international shipping quote,{' '}
+          <a href="https://www.instagram.com/nakha_tbl_10/" target="_blank" rel="noreferrer">
+            contact us on Instagram
+          </a>.
         </p>
 
         <a className="shipping-page-cta" href="./index.html">

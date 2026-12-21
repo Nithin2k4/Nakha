@@ -72,6 +72,7 @@ transitive dependencies.
 
 - `react` (`^19.3.1`) — UI components and application state.
 - `react-dom` (`^19.3.1`) — renders the React app in the browser.
+- `@neondatabase/serverless` — connects Vercel API functions to Neon Postgres.
 
 ### Development and build packages
 
@@ -93,20 +94,36 @@ src/shipping.html          Shipping page entry point
 src/index.css              Global styles and lilac theme colors
 src/main.tsx               React application entry point
 src/shipping.tsx           Shipping page entry point
+src/CheckoutPanel.tsx      Address, live-rate, and Razorpay checkout UI
+api/                       Vercel checkout, payment, and webhook functions
+server/checkout/            Shared checkout API logic
+database/schema.sql        Order and API rate-limit tables
 public/images/brand/       Nakha logo and "What's in the box" image
 public/images/products/    Product and hero photography
 ```
 
-## Storefront notes
+## Storefront and checkout
 
 - Twelve designs are displayed at ₹999 each. Product names are draft names
   and can be edited in `src/App.tsx`.
-- The shopping bag supports adding products and changing quantities in the
-  browser. It is a preview only; orders and payment are not processed.
+- The shopping bag supports adding products and changing quantities. Checkout
+  supports one set per order and Indian destinations only; other quantities
+  and international orders must be handled separately.
 - The shipping page lists India and international delivery coverage, 5–7
   business-day estimates, destination-based quotes, and the no-COD policy.
-- Checkout, online payment, returns, and full brand-story content are not
-  configured.
+- The checkout code is set up to use Shiprocket for domestic courier quotes,
+  Razorpay for payment, and a Neon Postgres database connected through Vercel
+  for order records. Checkout remains disabled until these services are
+  configured and tested.
+- The current package profile is one packed set at 100 g and 20 × 10 × 20 cm.
+  Checkout intentionally rejects orders with more than one set until the
+  combined-package dimensions are measured.
+- In live mode, a successful payment creates a prepaid order in Shiprocket.
+  Courier assignment and pickup scheduling still need to be completed there.
+- Checkout order records contain the customer's contact and delivery details.
+  Restrict access to the connected database and publish appropriate privacy,
+  payment, and returns information before enabling production checkout.
+- Returns and full brand-story content are not configured.
 - The supplied product archive has eleven distinct design images for twelve
   listings. Ruby Solstice temporarily reuses the Velvet Rouge photo until its
   own product photo is provided.
@@ -132,4 +149,66 @@ The public storefront is at
 Shipping information is at
 `https://nithin2k4.github.io/Nakha/dist/shipping.html`.
 GitHub Pages updates automatically after the push. No environment variables or
-backend services are required for this storefront preview.
+backend services are required for the storefront preview; checkout stays
+disabled until its separate backend is configured.
+
+## Checkout backend setup
+
+The checkout API is configured as Vercel functions from the repository's
+`api/` directory. The storefront can remain on GitHub Pages; its production build
+needs the Vercel project URL as a build-time variable.
+Vercel Postgres is no longer available for new databases, so connect a Neon
+Postgres database through the Vercel Marketplace.
+
+1. Create a Vercel project connected to this repository. Use `npm run build`
+   as the build command and `dist` as the output directory.
+2. Add a Neon Postgres integration in Vercel. Run `database/schema.sql` once
+   in the Neon SQL editor to create the order and rate-limit tables.
+3. In Shiprocket, create an API user with a unique email under **Settings → API**
+   and configure the Uppal, Hyderabad pickup address. Use the exact pickup-location name
+   Shiprocket shows in the `SHIPROCKET_PICKUP_LOCATION` setting.
+4. Add these server-only settings in Vercel. Never place their values in
+   frontend code or commit them:
+
+   | Variable | Purpose |
+   | --- | --- |
+   | `DATABASE_URL` (or `POSTGRES_URL`) | Neon connection string |
+   | `SHIPROCKET_EMAIL` | Shiprocket API user email |
+   | `SHIPROCKET_PASSWORD` | Shiprocket API user password |
+   | `SHIPROCKET_PICKUP_LOCATION` | Exact Shiprocket pickup-location name |
+   | `RAZORPAY_KEY_ID` | Razorpay API key ID |
+   | `RAZORPAY_KEY_SECRET` | Razorpay API secret |
+   | `RAZORPAY_WEBHOOK_SECRET` | Secret generated for the Razorpay webhook |
+   | `ALLOWED_ORIGINS` | `https://nithin2k4.github.io` and any development origin |
+   | `CHECKOUT_MODE` | `test` for test keys; `live` for live keys |
+   | `CHECKOUT_ENABLED` | Set to `true` only for an environment being tested or used |
+
+5. In Razorpay, create a webhook pointing to
+   `https://<your-vercel-project>.vercel.app/api/razorpay-webhook` and subscribe
+   to `payment.captured`. Put its webhook secret in Vercel.
+   Configure Razorpay to capture payments automatically.
+6. For the GitHub Pages storefront build, set the public Vercel API URL
+   locally and rebuild:
+
+   ```powershell
+   $env:VITE_API_BASE_URL = 'https://<your-vercel-project>.vercel.app'
+   npm.cmd run build
+   ```
+
+   The Razorpay public key ID is returned by the checkout-status API; the key
+   secret remains server-side. Vercel-hosted storefronts on a `.vercel.app`
+   domain use the same origin automatically; configure `VITE_API_BASE_URL`
+   explicitly if using a custom domain.
+
+   In Vercel's Preview environment, use Razorpay test credentials,
+   `CHECKOUT_MODE=test`, and `CHECKOUT_ENABLED=true` to test. Keep production
+   `CHECKOUT_ENABLED=false` during this phase. Test-mode payments never create
+   live Shiprocket orders. After verifying a test payment and its order record,
+   switch the Production environment to live Razorpay keys and
+   `CHECKOUT_MODE=live`; enable production checkout only when you are ready to
+   accept real payments.
+
+`.env.example` lists the variable names. `.env` files other than that example
+are ignored by Git. Checkout will remain unavailable until the Vercel project,
+database schema, provider credentials, webhook, and storefront build variables
+are all set.
