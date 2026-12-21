@@ -641,7 +641,7 @@ function App() {
                     <a href="./shipping.html">See shipping details</a>. Checkout is not yet available.
                   </p>
                   <button className="checkout-button" type="button" disabled>
-                    Checkout coming soon
+                    Checkout
                   </button>
                   <button className="continue-shopping" type="button" onClick={() => setCartOpen(false)}>
                     Continue exploring
