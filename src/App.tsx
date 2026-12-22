@@ -308,9 +308,9 @@ function App() {
           alt: 'Everything included in a Nakha set',
         },
         {
-          label: 'The application kit',
-          image: imagePath('products/kit-contents.jpg'),
-          alt: 'Nakha nail application kit contents',
+          label: 'The Nakha signature',
+          image: imagePath('brand/nakha-signature-card.png'),
+          alt: 'Nakha signature press-on nail set card',
         },
       ]
     : []
