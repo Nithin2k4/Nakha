@@ -9,8 +9,6 @@ type Collection =
   | 'Bridal Collection'
   | 'Corporate Style'
 
-type ShapeOption = 'Almond · Short' | 'Almond · Medium' | 'Square' | 'Stiletto'
-
 type Product = {
   id: number
   name: string
@@ -25,7 +23,13 @@ type CartLine = {
   quantity: number
 }
 
+type SortOrder = 'featured' | 'name'
+
 const imagePath = (path: string) => `${import.meta.env.BASE_URL}images/${path}`
+const setPrice = 999
+const whatsappNumber = '919553242864'
+const supportEmail = 'srijaaduvala@gmail.com'
+const instagramUrl = 'https://www.instagram.com/nakhaa_10/'
 
 const products: Product[] = [
   {
@@ -124,13 +128,12 @@ const collections: Collection[] = [
   'Bridal Collection',
   'Corporate Style',
 ]
-const shapeOptions: ShapeOption[] = [
-  'Almond · Short',
-  'Almond · Medium',
-  'Square',
-  'Stiletto',
-]
 const currentYear = new Date().getFullYear()
+const announcements = [
+  'A little luster, made just for you',
+  '12 designs to discover · ₹999 each',
+  'Estimated delivery in 5–7 business days · No cash on delivery',
+]
 
 const boxItems = [
   { name: 'Alcohol wipes', quantity: '× 2', detail: 'For a clean, fresh start' },
@@ -175,23 +178,56 @@ function SearchIcon() {
   )
 }
 
+function HeartIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+      <path d="M20.2 8.6c0 5.2-8.2 10.1-8.2 10.1S3.8 13.8 3.8 8.6a4.1 4.1 0 0 1 7.3-2.5l.9 1.1.9-1.1a4.1 4.1 0 0 1 7.3 2.5Z" />
+    </svg>
+  )
+}
+
 function Sparkle() {
   return <span className="sparkle" aria-hidden="true">✦</span>
 }
 
-function ShapeIcon({ shape }: { shape: ShapeOption }) {
-  const paths: Record<ShapeOption, string> = {
-    'Almond · Short': 'M8 26C5 20 5 11 8 6c2-3 6-3 8 0 3 5 3 14 0 20-2 3-6 3-8 0Z',
-    'Almond · Medium': 'M8 29C4 22 4 10 8 4c2-3 6-3 8 0 4 6 4 18 0 25-2 3-6 3-8 0Z',
-    Square: 'M6 5c0-2 2-3 6-3s6 1 6 3v23H6V5Z',
-    Stiletto: 'M8 29C5 21 3 12 12 2c9 10 7 19 4 27-2 3-6 3-8 0Z',
-  }
+const isCartLine = (value: unknown): value is CartLine =>
+  typeof value === 'object' &&
+  value !== null &&
+  'productId' in value &&
+  typeof value.productId === 'number' &&
+  products.some((product) => product.id === value.productId) &&
+  'quantity' in value &&
+  typeof value.quantity === 'number' &&
+  Number.isInteger(value.quantity) &&
+  value.quantity > 0
 
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 32" fill="none">
-      <path d={paths[shape]} />
-    </svg>
-  )
+const readStoredCart = (): CartLine[] => {
+  try {
+    const stored = window.localStorage.getItem('nakha-cart')
+    if (!stored) return []
+    const parsed: unknown = JSON.parse(stored)
+    if (!Array.isArray(parsed)) throw new Error('Saved shopping bag data is invalid.')
+    return parsed.filter(isCartLine)
+  } catch (error) {
+    console.error('Could not restore the saved shopping bag.', error)
+    return []
+  }
+}
+
+const readStoredWishlist = (): number[] => {
+  try {
+    const stored = window.localStorage.getItem('nakha-wishlist')
+    if (!stored) return []
+    const parsed: unknown = JSON.parse(stored)
+    if (!Array.isArray(parsed)) throw new Error('Saved wishlist data is invalid.')
+    return parsed.filter(
+      (id): id is number =>
+        typeof id === 'number' && products.some((product) => product.id === id),
+    )
+  } catch (error) {
+    console.error('Could not restore the saved wishlist.', error)
+    return []
+  }
 }
 
 function App() {
@@ -199,12 +235,17 @@ function App() {
     () => !window.sessionStorage.getItem('nakha-intro-seen'),
   )
   const [activeCollection, setActiveCollection] = useState<Collection | null>(null)
-  const [activeShape, setActiveShape] = useState<ShapeOption | null>(null)
   const [searchText, setSearchText] = useState('')
-  const [cart, setCart] = useState<CartLine[]>([])
+  const [cart, setCart] = useState<CartLine[]>(readStoredCart)
+  const [wishlist, setWishlist] = useState<number[]>(readStoredWishlist)
+  const [wishlistOnly, setWishlistOnly] = useState(false)
+  const [newArrivalsOnly, setNewArrivalsOnly] = useState(false)
+  const [sortOrder, setSortOrder] = useState<SortOrder>('featured')
+  const [announcementIndex, setAnnouncementIndex] = useState(0)
+  const [announcementPaused, setAnnouncementPaused] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [expandedMenu, setExpandedMenu] = useState<'ritual' | 'shapes' | null>(null)
+  const [expandedMenu, setExpandedMenu] = useState<'collections' | null>(null)
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
   const [gallerySlide, setGallerySlide] = useState(0)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
@@ -222,6 +263,22 @@ function App() {
 
     return () => window.clearTimeout(timer)
   }, [introVisible])
+
+  useEffect(() => {
+    if (announcementPaused) return
+    const timer = window.setInterval(() => {
+      setAnnouncementIndex((current) => (current + 1) % announcements.length)
+    }, 4200)
+    return () => window.clearInterval(timer)
+  }, [announcementPaused])
+
+  useEffect(() => {
+    window.localStorage.setItem('nakha-cart', JSON.stringify(cart))
+  }, [cart])
+
+  useEffect(() => {
+    window.localStorage.setItem('nakha-wishlist', JSON.stringify(wishlist))
+  }, [wishlist])
 
   useEffect(() => {
     if (!menuOpen && selectedProductId === null) return
@@ -276,20 +333,26 @@ function App() {
   const visibleProducts = useMemo(() => {
     const query = searchText.trim().toLowerCase()
 
-    return products.filter((product) => {
+    const filtered = products.filter((product) => {
       const matchesCategory =
         activeCollection === null || product.collections.includes(activeCollection)
+      const matchesWishlist = !wishlistOnly || wishlist.includes(product.id)
+      const matchesArrival = !newArrivalsOnly || product.badge === 'New'
       const matchesSearch =
         !query ||
         product.name.toLowerCase().includes(query) ||
         product.note.toLowerCase().includes(query)
 
-      return matchesCategory && matchesSearch
+      return matchesCategory && matchesWishlist && matchesArrival && matchesSearch
     })
-  }, [activeCollection, searchText])
+    return sortOrder === 'name'
+      ? [...filtered].sort((first, second) => first.name.localeCompare(second.name))
+      : filtered
+  }, [activeCollection, newArrivalsOnly, searchText, sortOrder, wishlist, wishlistOnly])
 
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0)
-  const cartTotal = cart.reduce((total, item) => total + item.quantity * 999, 0)
+  const cartTotal = cart.reduce((total, item) => total + item.quantity * setPrice, 0)
+  const newArrival = products.find((product) => product.badge === 'New')
   const cartProducts = cart.flatMap((line) => {
     const product = products.find((item) => item.id === line.productId)
     return product ? [{ ...line, product }] : []
@@ -365,16 +428,36 @@ function App() {
   const chooseCollection = (collection: Collection | null) => {
     setActiveCollection(collection)
     setSearchText('')
+    setWishlistOnly(false)
+    setNewArrivalsOnly(false)
     setMenuOpen(false)
     setExpandedMenu(null)
-    if (collection === null) setActiveShape(null)
     document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const chooseShape = (shape: ShapeOption) => {
-    setActiveShape(shape)
+  const chooseNewArrivals = () => {
+    setActiveCollection(null)
+    setSearchText('')
+    setWishlistOnly(false)
+    setNewArrivalsOnly(true)
     setMenuOpen(false)
     setExpandedMenu(null)
+    document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const toggleWishlist = (productId: number) => {
+    setWishlist((current) =>
+      current.includes(productId)
+        ? current.filter((id) => id !== productId)
+        : [...current, productId],
+    )
+  }
+
+  const chooseWishlist = () => {
+    setWishlistOnly((current) => !current)
+    setActiveCollection(null)
+    setNewArrivalsOnly(false)
+    setSearchText('')
     document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })
   }
 
@@ -401,7 +484,17 @@ function App() {
 
       <div className="announcement">
         <Sparkle />
-        <span>A little luster, made just for you</span>
+        <span key={announcementIndex} aria-live="off">
+          {announcements[announcementIndex]}
+        </span>
+        <button
+          className="announcement-toggle"
+          type="button"
+          aria-label={announcementPaused ? 'Resume announcements' : 'Pause announcements'}
+          onClick={() => setAnnouncementPaused((current) => !current)}
+        >
+          {announcementPaused ? 'Play' : 'Pause'}
+        </button>
         <Sparkle />
       </div>
 
@@ -428,16 +521,47 @@ function App() {
           </span>
         </a>
 
-        <button
-          className="bag-button"
-          type="button"
-          aria-label={`Open shopping bag, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
-          onClick={openCart}
-        >
-          <span className="bag-label">Your bag</span>
-          <BagIcon />
-          <span className="bag-count">{cartCount}</span>
-        </button>
+        <nav className="desktop-nav" aria-label="Store">
+          <button type="button" onClick={() => chooseCollection(null)}>Shop all</button>
+          <button type="button" onClick={chooseNewArrivals}>New arrivals</button>
+          <a href="#collections">Collections</a>
+          <a href="#our-ritual">About</a>
+          <a href="#contact">Contact</a>
+        </nav>
+
+        <div className="header-actions">
+          <button
+            className="header-icon-button search-shortcut"
+            type="button"
+            aria-label="Search designs"
+            onClick={() => {
+              document.getElementById('design-search')?.focus()
+              document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })
+            }}
+          >
+            <SearchIcon />
+          </button>
+          <button
+            className={`header-icon-button wishlist-button${wishlistOnly ? ' is-active' : ''}`}
+            type="button"
+            aria-label={wishlistOnly ? 'Show all designs' : `Show saved designs, ${wishlist.length} saved`}
+            aria-pressed={wishlistOnly}
+            onClick={chooseWishlist}
+          >
+            <HeartIcon />
+            {wishlist.length > 0 && <span className="header-action-count">{wishlist.length}</span>}
+          </button>
+          <button
+            className="bag-button"
+            type="button"
+            aria-label={`Open shopping bag, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`}
+            onClick={openCart}
+          >
+            <span className="bag-label">Your bag</span>
+            <BagIcon />
+            <span className="bag-count">{cartCount}</span>
+          </button>
+        </div>
 
         <nav className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main">
           <button className="nav-item nav-shop" type="button" onClick={() => chooseCollection(null)}>
@@ -450,13 +574,13 @@ function App() {
             <button
               className="nav-group-toggle"
               type="button"
-              aria-expanded={expandedMenu === 'ritual'}
-              onClick={() => setExpandedMenu((current) => current === 'ritual' ? null : 'ritual')}
+              aria-expanded={expandedMenu === 'collections'}
+              onClick={() => setExpandedMenu((current) => current === 'collections' ? null : 'collections')}
             >
-              <span><span className="nav-index">02</span>Nakha Ritual</span>
-              <span className="nav-plus" aria-hidden="true">{expandedMenu === 'ritual' ? '−' : '+'}</span>
+              <span><span className="nav-index">02</span>Collections</span>
+              <span className="nav-plus" aria-hidden="true">{expandedMenu === 'collections' ? '−' : '+'}</span>
             </button>
-            {expandedMenu === 'ritual' && (
+            {expandedMenu === 'collections' && (
               <div className="nav-submenu">
                 {collections.map((collection, index) => (
                   <button
@@ -470,27 +594,26 @@ function App() {
               </div>
             )}
           </div>
-
-          <div className="nav-group">
-            <button
-              className="nav-group-toggle"
-              type="button"
-              aria-expanded={expandedMenu === 'shapes'}
-              onClick={() => setExpandedMenu((current) => current === 'shapes' ? null : 'shapes')}
-            >
-              <span><span className="nav-index">04</span>Shapes</span>
-              <span className="nav-plus" aria-hidden="true">{expandedMenu === 'shapes' ? '−' : '+'}</span>
-            </button>
-            {expandedMenu === 'shapes' && (
-              <div className="nav-submenu nav-shapes">
-                {shapeOptions.map((shape) => (
-                  <button key={shape} type="button" onClick={() => chooseShape(shape)}>
-                    <ShapeIcon shape={shape} />{shape}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <button className="nav-item" type="button" onClick={chooseNewArrivals}>
+            <span className="nav-index">03</span>
+            <span>New arrivals</span>
+            <ArrowIcon />
+          </button>
+          <a className="nav-item" href="#our-ritual" onClick={() => setMenuOpen(false)}>
+            <span className="nav-index">04</span>
+            <span>About Nakha</span>
+            <ArrowIcon />
+          </a>
+          <a className="nav-item" href="#faq" onClick={() => setMenuOpen(false)}>
+            <span className="nav-index">05</span>
+            <span>FAQs</span>
+            <ArrowIcon />
+          </a>
+          <a className="nav-item" href="#contact" onClick={() => setMenuOpen(false)}>
+            <span className="nav-index">06</span>
+            <span>Contact us</span>
+            <ArrowIcon />
+          </a>
         </nav>
       </header>
 
@@ -505,9 +628,9 @@ function App() {
             </p>
             <div className="hero-actions">
               <a className="button button-dark" href="#shop">
-                Find your set <ArrowIcon />
+                Shop now <ArrowIcon />
               </a>
-              <span className="hero-price">Every design <strong>₹999</strong></span>
+              <span className="hero-price">Every design <strong>{formatPrice(setPrice)}</strong></span>
             </div>
             <div className="hero-signoff">
               <span className="signoff-rule" />
@@ -545,16 +668,83 @@ function App() {
           <span><i>03</i> A little kit, included</span>
         </div>
 
+        <section className="collections-section section-wrap" id="collections">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow"><Sparkle /> Find your finish</p>
+              <h2>Shop by <em>collection.</em></h2>
+            </div>
+            <button className="text-button" type="button" onClick={() => chooseCollection(null)}>
+              Shop all designs <ArrowIcon />
+            </button>
+          </div>
+          <div className="collection-grid">
+            {collections.map((collection) => {
+              const collectionProduct = products.find((product) =>
+                product.collections.includes(collection),
+              )
+              if (!collectionProduct) return null
+              return (
+                <button
+                  className="collection-card"
+                  key={collection}
+                  type="button"
+                  onClick={() => chooseCollection(collection)}
+                >
+                  <img src={collectionProduct.image} alt="" loading="lazy" />
+                  <span className="collection-card-overlay" />
+                  <span className="collection-card-title">{collection}</span>
+                  <span className="collection-card-cta">Explore collection <ArrowIcon /></span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        {newArrival && (
+          <section className="new-arrival-section section-wrap" aria-labelledby="new-arrival-title">
+            <div className="new-arrival-image">
+              <img src={newArrival.image} alt={`${newArrival.name} press-on nail design`} loading="lazy" />
+              <span className="product-badge">{newArrival.badge}</span>
+            </div>
+            <div className="new-arrival-copy">
+              <p className="eyebrow"><Sparkle /> Just arrived</p>
+              <h2 id="new-arrival-title">{newArrival.name}</h2>
+              <p>{newArrival.note}</p>
+              <span className="new-arrival-price">{formatPrice(setPrice)}</span>
+              <div className="new-arrival-actions">
+                <button
+                  className="button button-dark"
+                  type="button"
+                  onClick={() => {
+                    setSelectedProductId(newArrival.id)
+                    setGallerySlide(0)
+                  }}
+                >
+                  Discover the set <ArrowIcon />
+                </button>
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={chooseNewArrivals}
+                >
+                  Shop new arrivals
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
         <section className="shop-section section-wrap" id="shop">
           <div className="section-heading">
             <div>
-              <p className="eyebrow"><Sparkle /> Your next set is here</p>
-              <h2>Find your <em>kind of lovely.</em></h2>
+              <p className="eyebrow"><Sparkle /> {wishlistOnly ? 'Your saved designs' : newArrivalsOnly ? 'Fresh from Nakha' : 'Your next set is here'}</p>
+              <h2>{wishlistOnly ? <>Your <em>wishlist.</em></> : newArrivalsOnly ? <>New <em>arrivals.</em></> : <>Find your <em>kind of lovely.</em></>}</h2>
               <p className="section-description">
                 Pick the set that feels like you. Every design is ₹999.
               </p>
             </div>
-            <span className="product-total">{visibleProducts.length.toString().padStart(2, '0')} designs</span>
+            <span className="product-total">{visibleProducts.length} {visibleProducts.length === 1 ? 'design' : 'designs'}</span>
           </div>
 
           <div className="shop-controls">
@@ -583,43 +773,24 @@ function App() {
               <SearchIcon />
               <span className="visually-hidden">Search nail designs</span>
               <input
+              id="design-search"
                 type="search"
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
                 placeholder="Search designs"
               />
             </label>
+            <label className="sort-field">
+            <span>Sort by</span>
+            <select
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value === 'name' ? 'name' : 'featured')}
+            >
+              <option value="featured">Featured</option>
+              <option value="name">Name, A–Z</option>
+            </select>
+            </label>
           </div>
-
-          <div className="shape-filter-list" role="group" aria-label="Filter by nail shape">
-            <span className="shape-filter-label">Shop by shape</span>
-            {shapeOptions.map((shape) => (
-              <button
-                className={`shape-filter-button${activeShape === shape ? ' is-active' : ''}`}
-                key={shape}
-                type="button"
-                aria-pressed={activeShape === shape}
-                onClick={() => setActiveShape((current) => current === shape ? null : shape)}
-              >
-                <ShapeIcon shape={shape} />{shape}
-              </button>
-            ))}
-            {activeShape && (
-              <button
-                className="shape-filter-clear"
-                type="button"
-                onClick={() => setActiveShape(null)}
-              >
-                Clear shape
-              </button>
-            )}
-          </div>
-
-          {activeShape && (
-            <p className="shape-selection-note">
-              Showing designs available in {activeShape}. Every design is offered in this shape.
-            </p>
-          )}
 
           {visibleProducts.length > 0 ? (
             <div className="product-grid">
@@ -643,6 +814,15 @@ function App() {
                       />
                     </button>
                     {product.badge && <span className="product-badge">{product.badge}</span>}
+                    <button
+                      className={`product-wishlist${wishlist.includes(product.id) ? ' is-active' : ''}`}
+                      type="button"
+                      aria-label={`${wishlist.includes(product.id) ? 'Remove' : 'Save'} ${product.name} ${wishlist.includes(product.id) ? 'from' : 'to'} wishlist`}
+                      aria-pressed={wishlist.includes(product.id)}
+                      onClick={() => toggleWishlist(product.id)}
+                    >
+                      <HeartIcon />
+                    </button>
                     <button
                       className="quick-add"
                       type="button"
@@ -668,7 +848,10 @@ function App() {
                         </button>
                       </h3>
                     </div>
-                    <span className="product-price">₹999</span>
+                    <span className="product-price">{formatPrice(setPrice)}</span>
+                  </div>
+                  <div className="product-stock">
+                    <span aria-hidden="true">●</span> In stock
                   </div>
                   <p className="product-note">{product.note}</p>
                 </article>
@@ -677,15 +860,16 @@ function App() {
           ) : (
             <div className="empty-search">
               <span>✧</span>
-              <h3>No designs found just yet</h3>
-              <p>Try a different search or explore all of our designs.</p>
+              <h3>{wishlistOnly ? 'No saved designs yet' : 'No designs found just yet'}</h3>
+              <p>{wishlistOnly ? 'Tap the heart on a design to save it here.' : 'Try a different search or explore all of our designs.'}</p>
               <button
                 className="text-button"
                 type="button"
                 onClick={() => {
                   setSearchText('')
                   setActiveCollection(null)
-                  setActiveShape(null)
+                  setWishlistOnly(false)
+                  setNewArrivalsOnly(false)
                 }}
               >
                 Show all designs <ArrowIcon />
@@ -794,6 +978,67 @@ function App() {
           </div>
         </section>
 
+        <section className="faq-section section-wrap" id="faq">
+          <div className="faq-heading">
+            <p className="eyebrow"><Sparkle /> A few helpful details</p>
+            <h2>Good to <em>know.</em></h2>
+          </div>
+          <div className="faq-list">
+            <details>
+              <summary>What comes with a Nakha set?</summary>
+              <p>Each set includes press-on nails and an application kit with glue, sticky tabs, wipes, a buffer, cuticle oil, a mini file and a cuticle stick.</p>
+            </details>
+            <details>
+              <summary>How long does delivery take?</summary>
+              <p>Estimated delivery is 5–7 business days. Timing may vary by destination. Domestic courier rates are shown at checkout when available.</p>
+            </details>
+            <details>
+              <summary>Can I pay cash on delivery?</summary>
+              <p>Cash on delivery is not available. Domestic online checkout requires online payment.</p>
+            </details>
+            <details>
+              <summary>Do you ship internationally?</summary>
+              <p>International delivery is available, with shipping quoted separately. Contact Nakha on Instagram for a quote.</p>
+            </details>
+          </div>
+          <a
+            className="text-button faq-contact"
+            href={instagramUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Have another question? Contact us <ArrowIcon />
+          </a>
+        </section>
+
+        <section className="contact-section" id="contact">
+          <div className="contact-inner section-wrap">
+            <div>
+              <p className="eyebrow"><Sparkle /> Contact Nakha</p>
+              <h2>Need a little <em>help?</em></h2>
+              <p className="contact-support-note">Support is available 24 hours.</p>
+            </div>
+            <div className="contact-links">
+              <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">
+                <span>WhatsApp</span>
+                <strong>+91 95532 42864</strong>
+              </a>
+              <a href={`mailto:${supportEmail}`}>
+                <span>Email</span>
+                <strong>{supportEmail}</strong>
+              </a>
+              <a href={instagramUrl} target="_blank" rel="noreferrer">
+                <span>Instagram</span>
+                <strong>@nakhaa_10</strong>
+              </a>
+              <div className="contact-address">
+                <span>Location</span>
+                <strong>Uppal, Hyderabad</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="closing-note">
           <span className="closing-flower" aria-hidden="true">✿</span>
           <p className="eyebrow">Nakha · The Beautiful Luster</p>
@@ -829,7 +1074,7 @@ function App() {
         </a>
         <a
           className="footer-social"
-          href="https://www.instagram.com/nakha_tbl_10/"
+          href={instagramUrl}
           target="_blank"
           rel="noreferrer"
         >
@@ -837,6 +1082,17 @@ function App() {
         </a>
         <span className="footer-copyright">© {currentYear} Nakha</span>
       </footer>
+
+      <a
+        className="whatsapp-float"
+        href={`https://wa.me/${whatsappNumber}`}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Contact Nakha on WhatsApp"
+      >
+        <span aria-hidden="true">☺</span>
+        <span>WhatsApp</span>
+      </a>
 
       {cartOpen && (
         <div className="cart-layer" onClick={closeCart}>
@@ -889,7 +1145,7 @@ function App() {
                           </button>
                         </div>
                       </div>
-                      <span className="cart-line-price">{formatPrice(quantity * 999)}</span>
+                      <span className="cart-line-price">{formatPrice(quantity * setPrice)}</span>
                     </div>
                   ))}
                 </div>
@@ -1015,7 +1271,7 @@ function App() {
                   addToCart(selectedProduct.id)
                 }}
               >
-                Add to bag · ₹999 <ArrowIcon />
+                Add to bag · {formatPrice(setPrice)} <ArrowIcon />
               </button>
             </div>
           </section>

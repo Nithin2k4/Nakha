@@ -259,7 +259,7 @@ export default function CheckoutPanel({
         {fulfillmentPending && (
           <p>
             Shipping registration is delayed. Please contact us on{' '}
-            <a href="https://www.instagram.com/nakha_tbl_10/" target="_blank" rel="noreferrer">
+            <a href="https://www.instagram.com/nakhaa_10/" target="_blank" rel="noreferrer">
               Instagram
             </a>{' '}
             with your order number.

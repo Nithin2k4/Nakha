@@ -106,9 +106,17 @@ public/images/products/    Product and hero photography
 
 - Twelve designs are displayed at ₹999 each. Product names are draft names
   and can be edited in `src/App.tsx`.
+- The storefront includes collection browsing, search, featured/name sorting,
+  a wishlist, and a shopping bag persisted in the browser. Wishlist and bag
+  contents are saved locally on the shopper's device.
 - The shopping bag supports adding products and changing quantities. Checkout
   supports one set per order and Indian destinations only; other quantities
   and international orders must be handled separately.
+- Account login, customer reviews, and newsletter signup are not configured;
+  the storefront does not display fabricated customer or subscription data.
+- Customer support details are configured for WhatsApp `9553242864`, email
+  `srijaaduvala@gmail.com`, Instagram `@nakhaa_10`, and the Uppal, Hyderabad
+  location. Support is presented as available 24 hours.
 - The shipping page lists India and international delivery coverage, 5–7
   business-day estimates, destination-based quotes, and the no-COD policy.
 - The checkout code is set up to use Shiprocket for domestic courier quotes,
