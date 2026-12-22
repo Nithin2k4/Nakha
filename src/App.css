@@ -302,7 +302,8 @@
   padding: 7px 0 12px 29px;
 }
 
-.nav-submenu button {
+.nav-submenu button,
+.nav-submenu a {
   display: flex;
   min-height: 38px;
   align-items: center;
@@ -315,15 +316,18 @@
   font-family: var(--serif);
   font-size: 15px;
   text-align: left;
+  text-decoration: none;
   transition: color 160ms ease, background 160ms ease;
 }
 
-.nav-submenu button:hover {
+.nav-submenu button:hover,
+.nav-submenu a:hover {
   background: #f0e9f3;
   color: #513d5d;
 }
 
-.nav-submenu button > span {
+.nav-submenu button > span,
+.nav-submenu a > span {
   width: 21px;
   color: #a287ac;
   font-family: var(--sans);
@@ -692,6 +696,7 @@
   color: #fff;
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
 }
 
 .collection-card img,
