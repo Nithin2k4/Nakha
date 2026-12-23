@@ -8,6 +8,7 @@ import {
   collections,
   formatPrice,
   imagePath,
+  productSlug,
   products,
   setPrice,
   type Collection,
@@ -150,7 +151,13 @@ export default function CollectionPage() {
               <article className="collection-product-card" key={product.id}>
                 <div className="collection-product-image">
                   {product.badge && <span className="product-badge">{product.badge}</span>}
-                  <img src={product.image} alt={product.name} loading="lazy" />
+                  <a
+                    className="collection-product-detail-link"
+                    href={`./product.html?design=${productSlug(product.name)}`}
+                    aria-label={`View ${product.name} product details`}
+                  >
+                    <img src={product.image} alt={product.name} loading="lazy" />
+                  </a>
                   <button type="button" onClick={() => addToCart(product.id, product.name)}>
                     Add to bag · {formatPrice(setPrice)}
                   </button>
@@ -158,7 +165,11 @@ export default function CollectionPage() {
                 <div className="collection-product-info">
                   <div>
                     <span>{selectedCollection}</span>
-                    <h2>{product.name}</h2>
+                    <h2>
+                      <a href={`./product.html?design=${productSlug(product.name)}`}>
+                        {product.name}
+                      </a>
+                    </h2>
                   </div>
                   <strong>{formatPrice(setPrice)}</strong>
                 </div>

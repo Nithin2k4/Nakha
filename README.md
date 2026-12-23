@@ -89,6 +89,11 @@ transitive dependencies.
 index.html                 HTML entry point and page metadata
 src/App.tsx                Storefront, product data, filters, and bag preview
 src/App.css                Storefront and responsive component styles
+src/catalog.ts             Shared product and collection catalogue
+src/product.tsx            Full product detail, related designs, and review form
+src/product.html           Product detail page entry point
+src/collection.tsx         Collection landing pages and product grids
+src/collection.html        Collection page entry point
 src/ShippingPage.tsx       Shipping information page
 src/shipping.html          Shipping page entry point
 src/index.css              Global styles and lilac theme colors
@@ -109,11 +114,14 @@ public/images/products/    Product and hero photography
 - The storefront includes collection browsing, search, featured/name sorting,
   a wishlist, and a shopping bag persisted in the browser. Wishlist and bag
   contents are saved locally on the shopper's device.
+- Product and collection links open dedicated pages. Product pages include an
+  image gallery, add-to-bag action, related designs, and a review form that
+  prepares an email to Nakha. Reviews are not displayed until reviewed by the
+  brand; no customer ratings or testimonials are fabricated.
 - The shopping bag supports adding products and changing quantities. Checkout
   supports one set per order and Indian destinations only; other quantities
   and international orders must be handled separately.
-- Account login, customer reviews, and newsletter signup are not configured;
-  the storefront does not display fabricated customer or subscription data.
+- Account login and newsletter signup are not configured.
 - Customer support details are configured for WhatsApp `9553242864`, email
   `srijaaduvala@gmail.com`, Instagram `@nakhaa_10`, and the Uppal, Hyderabad
   location. Support is presented as available 24 hours.

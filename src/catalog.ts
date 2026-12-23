@@ -47,6 +47,9 @@ export const collectionSlugs: Record<Collection, string> = {
   'Corporate Style': 'corporate-style',
 }
 
+export const productSlug = (name: string) =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
 export const formatPrice = (price: number) =>
   new Intl.NumberFormat('en-IN', {
     style: 'currency',

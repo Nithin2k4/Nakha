@@ -7,6 +7,7 @@ import {
   collections,
   formatPrice,
   imagePath,
+  productSlug,
   products,
   setPrice,
   type Collection,
@@ -135,8 +136,6 @@ function App() {
   )
   const [menuOpen, setMenuOpen] = useState(false)
   const [expandedMenu, setExpandedMenu] = useState<'collections' | null>(null)
-  const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
-  const [gallerySlide, setGallerySlide] = useState(0)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [checkoutAvailable, setCheckoutAvailable] = useState(false)
   const [checkoutKeyId, setCheckoutKeyId] = useState('')
@@ -170,19 +169,18 @@ function App() {
   }, [wishlist])
 
   useEffect(() => {
-    if (!menuOpen && selectedProductId === null) return
+    if (!menuOpen) return
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenuOpen(false)
         setExpandedMenu(null)
-        setSelectedProductId(null)
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [menuOpen, selectedProductId])
+  }, [menuOpen])
 
   useEffect(() => {
     if (!cartOpen) return
@@ -246,27 +244,6 @@ function App() {
     const product = products.find((item) => item.id === line.productId)
     return product ? [{ ...line, product }] : []
   })
-  const selectedProduct = products.find((product) => product.id === selectedProductId)
-  const gallerySlides = selectedProduct
-    ? [
-        {
-          label: 'The nail design',
-          image: selectedProduct.image,
-          alt: `${selectedProduct.name} nail design`,
-        },
-        {
-          label: "What's in the box",
-          image: imagePath('brand/box-includes.png'),
-          alt: 'Everything included in a Nakha set',
-        },
-        {
-          label: 'The Nakha signature',
-          image: imagePath('brand/nakha-signature-card.png'),
-          alt: 'Nakha signature press-on nail set card',
-        },
-      ]
-    : []
-  const selectedGallerySlide = gallerySlides[gallerySlide] ?? gallerySlides[0]
 
   const closeIntro = () => {
     window.sessionStorage.setItem('nakha-intro-seen', 'true')
@@ -348,10 +325,6 @@ function App() {
     setNewArrivalsOnly(false)
     setSearchText('')
     document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' })
-  }
-
-  const changeGallerySlide = (change: number) => {
-    setGallerySlide((current) => (current + change + gallerySlides.length) % gallerySlides.length)
   }
 
   return (
@@ -592,7 +565,9 @@ function App() {
         {newArrival && (
           <section className="new-arrival-section section-wrap" aria-labelledby="new-arrival-title">
             <div className="new-arrival-image">
-              <img src={newArrival.image} alt={`${newArrival.name} press-on nail design`} loading="lazy" />
+              <a href={`./product.html?design=${productSlug(newArrival.name)}`}>
+                <img src={newArrival.image} alt={`${newArrival.name} press-on nail design`} loading="lazy" />
+              </a>
               <span className="product-badge">{newArrival.badge}</span>
             </div>
             <div className="new-arrival-copy">
@@ -601,16 +576,12 @@ function App() {
               <p>{newArrival.note}</p>
               <span className="new-arrival-price">{formatPrice(setPrice)}</span>
               <div className="new-arrival-actions">
-                <button
+                <a
                   className="button button-dark"
-                  type="button"
-                  onClick={() => {
-                    setSelectedProductId(newArrival.id)
-                    setGallerySlide(0)
-                  }}
+                  href={`./product.html?design=${productSlug(newArrival.name)}`}
                 >
                   Discover the set <ArrowIcon />
-                </button>
+                </a>
                 <button
                   className="text-button"
                   type="button"
@@ -685,14 +656,10 @@ function App() {
               {visibleProducts.map((product, index) => (
                 <article className="product-card" key={product.id} style={{ animationDelay: `${index * 45}ms` }}>
                   <div className="product-image-wrap">
-                    <button
+                    <a
                       className="product-view"
-                      type="button"
-                      onClick={() => {
-                        setSelectedProductId(product.id)
-                        setGallerySlide(0)
-                      }}
-                      aria-label={`View ${product.name} details`}
+                      href={`./product.html?design=${productSlug(product.name)}`}
+                      aria-label={`View ${product.name} product page`}
                     >
                       <img
                         className={`product-image product-image-${product.id}`}
@@ -700,7 +667,7 @@ function App() {
                         alt=""
                         loading="lazy"
                       />
-                    </button>
+                    </a>
                     {product.badge && <span className="product-badge">{product.badge}</span>}
                     <button
                       className={`product-wishlist${wishlist.includes(product.id) ? ' is-active' : ''}`}
@@ -724,16 +691,12 @@ function App() {
                     <div>
                       <span className="product-category">{product.collections[0]}</span>
                       <h3>
-                        <button
+                        <a
                           className="product-name-button"
-                          type="button"
-                          onClick={() => {
-                            setSelectedProductId(product.id)
-                            setGallerySlide(0)
-                          }}
+                          href={`./product.html?design=${productSlug(product.name)}`}
                         >
                           {product.name}
-                        </button>
+                        </a>
                       </h3>
                     </div>
                     <span className="product-price">{formatPrice(setPrice)}</span>
@@ -1098,73 +1061,6 @@ function App() {
         </div>
       )}
 
-      {selectedProduct && selectedGallerySlide && (
-        <div className="design-gallery-layer" onClick={() => setSelectedProductId(null)}>
-          <section
-            className="design-gallery"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="design-gallery-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              className="gallery-close"
-              type="button"
-              aria-label="Close design details"
-              onClick={() => setSelectedProductId(null)}
-            >
-              ×
-            </button>
-            <div className="gallery-image-wrap">
-              <img src={selectedGallerySlide.image} alt={selectedGallerySlide.alt} />
-              <button
-                className="gallery-arrow gallery-previous"
-                type="button"
-                aria-label="Previous slide"
-                onClick={() => changeGallerySlide(-1)}
-              >
-                ‹
-              </button>
-              <button
-                className="gallery-arrow gallery-next"
-                type="button"
-                aria-label="Next slide"
-                onClick={() => changeGallerySlide(1)}
-              >
-                ›
-              </button>
-            </div>
-            <div className="gallery-content">
-              <p className="eyebrow"><Sparkle /> {selectedGallerySlide.label}</p>
-              <h2 id="design-gallery-title">{selectedProduct.name}</h2>
-              <p>{selectedProduct.note}</p>
-              <div className="gallery-pagination" aria-label="Slide navigation">
-                {gallerySlides.map((slide, index) => (
-                  <button
-                    className={gallerySlide === index ? 'is-active' : ''}
-                    key={slide.label}
-                    type="button"
-                    aria-label={`Show slide ${index + 1}: ${slide.label}`}
-                    aria-pressed={gallerySlide === index}
-                    onClick={() => setGallerySlide(index)}
-                  />
-                ))}
-                <span>{String(gallerySlide + 1).padStart(2, '0')} / 03</span>
-              </div>
-              <button
-                className="button button-dark gallery-add"
-                type="button"
-                onClick={() => {
-                  setSelectedProductId(null)
-                  addToCart(selectedProduct.id)
-                }}
-              >
-                Add to bag · {formatPrice(setPrice)} <ArrowIcon />
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
     </>
   )
 }

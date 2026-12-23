@@ -16,6 +16,7 @@ export default defineConfig({
         main: fileURLToPath(new URL('./src/index.html', import.meta.url)),
         shipping: fileURLToPath(new URL('./src/shipping.html', import.meta.url)),
         collection: fileURLToPath(new URL('./src/collection.html', import.meta.url)),
+        product: fileURLToPath(new URL('./src/product.html', import.meta.url)),
       },
     },
   },

@@ -113,6 +113,18 @@
   transition: transform 650ms ease;
 }
 
+.collection-product-detail-link {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.collection-product-info h2 a,
+.product-suggestion-grid h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
 .collection-product-image:hover img {
   transform: scale(1.04);
 }
