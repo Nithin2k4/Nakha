@@ -73,13 +73,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       INSERT INTO nakha_orders (
         order_number, razorpay_order_id, checkout_mode, status, product_id, product_name,
         customer_name, customer_email, customer_phone, address_line1,
-        address_line2, city, state, pincode, subtotal_paise, shipping_paise,
-        courier_company_id, courier_name, estimated_delivery
+        address_line2, area, landmark, city, state, pincode, delivery_instructions,
+        subtotal_paise, shipping_paise, courier_company_id, courier_name, estimated_delivery
       ) VALUES (
         ${orderNumber}, ${paymentOrder.id}, ${mode}, 'awaiting_payment', ${productId},
         ${productNames[productId - 1]}, ${customer.name}, ${customer.email},
         ${customer.phone}, ${customer.addressLine1}, ${customer.addressLine2},
-        ${customer.city}, ${customer.state}, ${customer.pincode},
+        ${customer.area}, ${customer.landmark}, ${customer.city}, ${customer.state},
+        ${customer.pincode}, ${customer.deliveryInstructions},
         ${subtotalPaise}, ${shippingPaise}, ${selectedOption.courierCompanyId},
         ${selectedOption.courierName}, ${selectedOption.estimatedDelivery}
       )

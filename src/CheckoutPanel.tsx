@@ -15,9 +15,12 @@ type CustomerDetails = {
   phone: string
   addressLine1: string
   addressLine2: string
+  area: string
+  landmark: string
   city: string
   state: string
   pincode: string
+  deliveryInstructions: string
 }
 
 type ShippingOption = {
@@ -73,10 +76,52 @@ const initialCustomer: CustomerDetails = {
   phone: '',
   addressLine1: '',
   addressLine2: '',
+  area: '',
+  landmark: '',
   city: '',
   state: '',
   pincode: '',
+  deliveryInstructions: '',
 }
+
+const indianStates = [
+  'Andaman and Nicobar Islands',
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chandigarh',
+  'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Lakshadweep',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+]
 
 export default function CheckoutPanel({
   available,
@@ -85,10 +130,18 @@ export default function CheckoutPanel({
   productName,
   onClose,
 }: CheckoutPanelProps) {
-  const [customer, setCustomer] = useState(initialCustomer)
+  const [checkoutDetails, setCheckoutDetails] = useState(() => {
+    const savedAddress = readDefaultAddress()
+    return {
+      customer: savedAddress ?? initialCustomer,
+      isDefaultAddress: savedAddress !== null,
+    }
+  })
+  const { customer, isDefaultAddress } = checkoutDetails
   const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([])
   const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null)
   const [loadingRates, setLoadingRates] = useState(false)
+  const [addressReady, setAddressReady] = useState(false)
   const [paying, setPaying] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [orderNumber, setOrderNumber] = useState('')
@@ -100,7 +153,11 @@ export default function CheckoutPanel({
   )
 
   const updateCustomer = (field: keyof CustomerDetails, value: string) => {
-    setCustomer((current) => ({ ...current, [field]: value }))
+    setAddressReady(false)
+    setCheckoutDetails((current) => ({
+      ...current,
+      customer: { ...current.customer, [field]: value },
+    }))
     if (field === 'pincode') {
       setShippingOptions([])
       setSelectedCourierId(null)
@@ -115,6 +172,20 @@ export default function CheckoutPanel({
     setSelectedCourierId(null)
 
     try {
+      if (isDefaultAddress) {
+        window.localStorage.setItem(
+          'nakha-default-address',
+          JSON.stringify({ ...customer, deliveryInstructions: '' }),
+        )
+      } else {
+        window.localStorage.removeItem('nakha-default-address')
+      }
+
+      if (!available) {
+        setAddressReady(true)
+        return
+      }
+
       const response = await fetch(`${checkoutApiBaseUrl}/api/shipping-rates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -226,11 +297,35 @@ export default function CheckoutPanel({
     }
   }
 
-  if (!available) {
+  if (!available && addressReady) {
     return (
-      <section className="checkout-panel" aria-live="polite">
-        <p className="eyebrow">Checkout setup</p>
-        <p>Online checkout is being set up. Please try again later.</p>
+      <section className="checkout-panel checkout-address-preview" aria-live="polite">
+        <p className="eyebrow">Delivery address</p>
+        <h3>Address details ready</h3>
+        <address>
+          <strong>{customer.name}</strong>
+          <span>{customer.addressLine1}</span>
+          {customer.addressLine2 && <span>{customer.addressLine2}</span>}
+          <span>{[customer.area, customer.landmark].filter(Boolean).join(', ')}</span>
+          <span>{customer.city}, {customer.state} {customer.pincode}</span>
+          <span>India</span>
+          <span>{customer.phone}</span>
+          <span>{customer.email}</span>
+          {customer.deliveryInstructions && (
+            <span>Delivery instructions: {customer.deliveryInstructions}</span>
+          )}
+        </address>
+        <p>
+          This is only an address preview. Shipping rates and order placement are not available
+          until checkout is configured.
+        </p>
+        <button
+          className="checkout-rate-button"
+          type="button"
+          onClick={() => setAddressReady(false)}
+        >
+          Edit address
+        </button>
         <button className="continue-shopping" type="button" onClick={onClose}>
           Back to your bag
         </button>
@@ -276,25 +371,32 @@ export default function CheckoutPanel({
     <section className="checkout-panel">
       <div className="checkout-panel-heading">
         <div>
-          <p className="eyebrow">Delivery details</p>
-          <h3>Where should we send it?</h3>
+          <p className="eyebrow">Add delivery address</p>
+          <h3>Enter your delivery details</h3>
         </div>
         <button className="checkout-back" type="button" onClick={onClose}>
           Back to bag
         </button>
       </div>
       <p className="checkout-country-note">
-        Online checkout currently supports delivery within India. For international orders,
-        please contact us.
+        Enter the address where you would like your Nakha order delivered. Delivery is available
+        within India.
       </p>
-      <p className="checkout-country-note">
-        Delivery details are stored to manage your order and sent to Shiprocket for shipping.
-        Payment is handled by Razorpay.
-      </p>
+      {!available && (
+        <p className="checkout-country-note">
+          You can preview your address now. Shipping rates and order placement are not configured yet.
+        </p>
+      )}
 
       <form className="checkout-form" onSubmit={(event) => void getRates(event)}>
         <label>
-          Full name
+          Country/Region
+          <select autoComplete="country-name" defaultValue="India" disabled>
+            <option>India</option>
+          </select>
+        </label>
+        <label>
+          Full name (first and last name)
           <input
             autoComplete="name"
             maxLength={100}
@@ -304,7 +406,19 @@ export default function CheckoutPanel({
           />
         </label>
         <label>
-          Email
+          Mobile number
+          <input
+            autoComplete="tel"
+            maxLength={16}
+            required
+            type="tel"
+            value={customer.phone}
+            onChange={(event) => updateCustomer('phone', event.target.value)}
+          />
+          <span className="checkout-field-note">May be used to assist delivery.</span>
+        </label>
+        <label>
+          Email address <span>(for order updates)</span>
           <input
             autoComplete="email"
             maxLength={254}
@@ -315,24 +429,32 @@ export default function CheckoutPanel({
           />
         </label>
         <label>
-          Phone
-          <input
-            autoComplete="tel"
-            maxLength={16}
-            required
-            type="tel"
-            value={customer.phone}
-            onChange={(event) => updateCustomer('phone', event.target.value)}
-          />
-        </label>
-        <label>
-          Address
+          Flat, house no., building, company, apartment
           <input
             autoComplete="address-line1"
             maxLength={150}
             required
             value={customer.addressLine1}
             onChange={(event) => updateCustomer('addressLine1', event.target.value)}
+          />
+        </label>
+        <label>
+          Area, street, sector, village
+          <input
+            autoComplete="address-line3"
+            maxLength={150}
+            required
+            value={customer.area}
+            onChange={(event) => updateCustomer('area', event.target.value)}
+          />
+        </label>
+        <label>
+          Landmark <span>(optional)</span>
+          <input
+            maxLength={100}
+            placeholder="E.g. near Apollo Hospital"
+            value={customer.landmark}
+            onChange={(event) => updateCustomer('landmark', event.target.value)}
           />
         </label>
         <label>
@@ -346,7 +468,7 @@ export default function CheckoutPanel({
         </label>
         <div className="checkout-form-row">
           <label>
-            City
+            Town/City
             <input
               autoComplete="address-level2"
               maxLength={80}
@@ -357,17 +479,19 @@ export default function CheckoutPanel({
           </label>
           <label>
             State
-            <input
+            <select
               autoComplete="address-level1"
-              maxLength={80}
               required
               value={customer.state}
               onChange={(event) => updateCustomer('state', event.target.value)}
-            />
+            >
+              <option value="">Choose a state</option>
+              {indianStates.map((state) => <option key={state}>{state}</option>)}
+            </select>
           </label>
         </div>
         <label>
-          PIN code
+          Pincode
           <input
             autoComplete="postal-code"
             inputMode="numeric"
@@ -378,8 +502,34 @@ export default function CheckoutPanel({
             onChange={(event) => updateCustomer('pincode', event.target.value)}
           />
         </label>
+        <label className="checkout-default-address">
+          <input
+            checked={isDefaultAddress}
+            onChange={(event) => setCheckoutDetails((current) => ({
+              ...current,
+              isDefaultAddress: event.target.checked,
+            }))}
+            type="checkbox"
+          />
+          <span>
+            Make this my default address
+            <small>Saved only in this browser.</small>
+          </span>
+        </label>
+        <details className="checkout-instructions">
+          <summary>Delivery instructions (optional)</summary>
+          <label>
+            Preferences, notes, access codes and more
+            <textarea
+              maxLength={300}
+              rows={3}
+              value={customer.deliveryInstructions}
+              onChange={(event) => updateCustomer('deliveryInstructions', event.target.value)}
+            />
+          </label>
+        </details>
         <button className="checkout-rate-button" type="submit" disabled={loadingRates}>
-          {loadingRates ? 'Checking rates…' : 'Check shipping options'}
+          {loadingRates ? 'Checking delivery options…' : 'Use this address'}
         </button>
       </form>
 
@@ -422,6 +572,35 @@ export default function CheckoutPanel({
       {paying && <p className="checkout-progress" role="status">Confirming your order…</p>}
     </section>
   )
+}
+
+function readDefaultAddress(): CustomerDetails | null {
+  try {
+    const stored = window.localStorage.getItem('nakha-default-address')
+    if (!stored) return null
+    const parsed: unknown = JSON.parse(stored)
+    if (isCustomerDetails(parsed)) return parsed
+    throw new Error('Saved delivery address data is invalid.')
+  } catch (error) {
+    console.error('Could not restore the saved delivery address.', error)
+    return null
+  }
+}
+
+function isCustomerDetails(value: unknown): value is CustomerDetails {
+  return typeof value === 'object' &&
+    value !== null &&
+    'name' in value && typeof value.name === 'string' &&
+    'email' in value && typeof value.email === 'string' &&
+    'phone' in value && typeof value.phone === 'string' &&
+    'addressLine1' in value && typeof value.addressLine1 === 'string' &&
+    'addressLine2' in value && typeof value.addressLine2 === 'string' &&
+    'area' in value && typeof value.area === 'string' &&
+    'landmark' in value && typeof value.landmark === 'string' &&
+    'city' in value && typeof value.city === 'string' &&
+    'state' in value && typeof value.state === 'string' &&
+    'pincode' in value && typeof value.pincode === 'string' &&
+    'deliveryInstructions' in value && typeof value.deliveryInstructions === 'string'
 }
 
 async function readResponse<T>(response: Response): Promise<T> {

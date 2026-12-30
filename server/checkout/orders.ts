@@ -24,9 +24,12 @@ export type CustomerDetails = {
   phone: string
   addressLine1: string
   addressLine2: string
+  area: string
+  landmark: string
   city: string
   state: string
   pincode: string
+  deliveryInstructions: string
 }
 
 export type OrderRecord = {
@@ -41,9 +44,12 @@ export type OrderRecord = {
   customer_phone: string
   address_line1: string
   address_line2: string
+  area: string
+  landmark: string
   city: string
   state: string
   pincode: string
+  delivery_instructions: string
   subtotal_paise: number
   shipping_paise: number
   courier_company_id: number
@@ -63,10 +69,17 @@ export function validateCustomer(body: Record<string, unknown>): CustomerDetails
     ? phoneDigits.slice(2)
     : phoneDigits
   const addressLine1 = textField(body.addressLine1, 'Address', 150)
-  const addressLine2 = optionalTextField(body.addressLine2, 150)
+  const addressLine2 = optionalTextField(body.addressLine2, 'Apartment or suite', 150)
+  const area = textField(body.area, 'Area, street, sector or village', 150)
+  const landmark = optionalTextField(body.landmark, 'Landmark', 100)
   const city = textField(body.city, 'City', 80)
   const state = textField(body.state, 'State', 80)
   const pincode = textField(body.pincode, 'PIN code', 6)
+  const deliveryInstructions = optionalTextField(
+    body.deliveryInstructions,
+    'Delivery instructions',
+    300,
+  )
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new ApiError('Enter a valid email address.', 400)
@@ -78,7 +91,19 @@ export function validateCustomer(body: Record<string, unknown>): CustomerDetails
     throw new ApiError('Enter a valid six-digit Indian PIN code.', 400)
   }
 
-  return { name, email, phone, addressLine1, addressLine2, city, state, pincode }
+  return {
+    name,
+    email,
+    phone,
+    addressLine1,
+    addressLine2,
+    area,
+    landmark,
+    city,
+    state,
+    pincode,
+    deliveryInstructions,
+  }
 }
 
 export function createOrderNumber(): string {
@@ -90,8 +115,8 @@ export async function findOrder(razorpayOrderId: string): Promise<OrderRecord | 
   const rows = await sql`
     SELECT order_number, razorpay_order_id, status, product_id, product_name,
       customer_name, customer_email, customer_phone, address_line1, address_line2,
-      city, state, pincode, subtotal_paise, shipping_paise, courier_company_id,
-      courier_name, shiprocket_order_id, checkout_mode
+      area, landmark, city, state, pincode, delivery_instructions, subtotal_paise,
+      shipping_paise, courier_company_id, courier_name, shiprocket_order_id, checkout_mode
     FROM nakha_orders
     WHERE razorpay_order_id = ${razorpayOrderId}
     LIMIT 1
@@ -142,9 +167,12 @@ export async function fulfillPaidOrder(order: OrderRecord): Promise<
       phone: order.customer_phone,
       addressLine1: order.address_line1,
       addressLine2: order.address_line2,
+      area: order.area,
+      landmark: order.landmark,
       city: order.city,
       state: order.state,
       pincode: order.pincode,
+      deliveryInstructions: order.delivery_instructions,
       shippingAmountRupees: Math.ceil(order.shipping_paise / 100),
     })
     await sql`
@@ -175,10 +203,10 @@ function textField(value: unknown, label: string, maxLength: number): string {
   return trimmed
 }
 
-function optionalTextField(value: unknown, maxLength: number): string {
+function optionalTextField(value: unknown, label: string, maxLength: number): string {
   if (value === undefined || value === null) return ''
   if (typeof value !== 'string' || value.trim().length > maxLength) {
-    throw new ApiError('Enter a valid address line 2.', 400)
+    throw new ApiError(`Enter valid ${label.toLowerCase()}.`, 400)
   }
   return value.trim()
 }

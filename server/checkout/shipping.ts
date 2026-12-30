@@ -165,9 +165,12 @@ export async function createShiprocketOrder(order: {
   phone: string
   addressLine1: string
   addressLine2: string
+  area: string
+  landmark: string
   city: string
   state: string
   pincode: string
+  deliveryInstructions: string
   shippingAmountRupees: number
 }): Promise<string> {
   const token = await getShiprocketToken()
@@ -193,7 +196,12 @@ export async function createShiprocketOrder(order: {
       pickup_location: pickupLocation,
       billing_customer_name: order.customerName,
       billing_address: order.addressLine1,
-      billing_address_2: order.addressLine2,
+      billing_address_2: [
+        order.addressLine2,
+        order.area,
+        order.landmark,
+        order.deliveryInstructions && `Delivery instructions: ${order.deliveryInstructions}`,
+      ].filter(Boolean).join(', '),
       billing_city: order.city,
       billing_pincode: Number(order.pincode),
       billing_state: order.state,

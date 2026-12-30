@@ -1013,9 +1013,10 @@ function App() {
                       Checkout currently supports one set per order. Adjust your bag to continue.
                     </p>
                   )}
-                  {!hasCheckoutBuildConfig && (
+                  {!checkoutAvailable && (
                     <p className="checkout-status-note">
-                      Checkout is being set up. Please try again later.
+                      Enter your delivery details now; shipping rates and order placement are not
+                      available yet.
                     </p>
                   )}
                   {checkoutStatusMessage && (
@@ -1024,10 +1025,10 @@ function App() {
                   <button
                     className="checkout-button"
                     type="button"
-                    disabled={!checkoutAvailable || cartCount !== 1}
+                    disabled={cartCount !== 1}
                     onClick={() => setCheckoutOpen((current) => !current)}
                   >
-                    Checkout
+                    {checkoutAvailable ? 'Checkout' : 'Add delivery details'}
                   </button>
                   <button className="continue-shopping" type="button" onClick={closeCart}>
                     Continue exploring

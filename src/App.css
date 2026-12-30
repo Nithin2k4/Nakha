@@ -2104,7 +2104,9 @@
   color: #968b95;
 }
 
-.checkout-form input {
+.checkout-form input,
+.checkout-form select,
+.checkout-form textarea {
   width: 100%;
   min-height: 38px;
   padding: 8px 10px;
@@ -2115,15 +2117,77 @@
   font: inherit;
 }
 
-.checkout-form input:focus {
+.checkout-form select:disabled {
+  color: #766b78;
+  background: #f7f3f8;
+  opacity: 1;
+}
+
+.checkout-form textarea {
+  min-height: 82px;
+  resize: vertical;
+}
+
+.checkout-form input:focus,
+.checkout-form select:focus,
+.checkout-form textarea:focus {
   outline: 2px solid #a68bb0;
   outline-offset: 1px;
 }
 
+.checkout-field-note {
+  margin-top: -1px;
+  color: #938795 !important;
+  font-size: 9px;
+}
+
 .checkout-form-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.checkout-form .checkout-default-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 4px 0;
+  color: #65566a;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.checkout-default-address input {
+  width: 15px;
+  min-height: 15px;
+  margin: 1px 0 0;
+  accent-color: #765f80;
+}
+
+.checkout-default-address span {
+  display: grid !important;
+  gap: 3px;
+}
+
+.checkout-default-address small {
+  color: #938795;
+  font-size: 9px;
+}
+
+.checkout-instructions {
+  padding: 10px 0;
+  border-top: 1px solid #e6dfe5;
+  border-bottom: 1px solid #e6dfe5;
+}
+
+.checkout-instructions summary {
+  color: #6b5475;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.checkout-instructions label {
+  margin-top: 12px;
 }
 
 .checkout-rate-button,
@@ -2222,6 +2286,20 @@
 
 .checkout-result a {
   color: #6b5475;
+}
+
+.checkout-address-preview address {
+  display: grid;
+  gap: 5px;
+  margin: 14px 0;
+  color: #65566a;
+  font-size: 11px;
+  font-style: normal;
+  line-height: 1.5;
+}
+
+.checkout-address-preview h3 {
+  margin-top: 6px;
 }
 
 .cart-empty {

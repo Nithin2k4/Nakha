@@ -19,9 +19,12 @@ CREATE TABLE IF NOT EXISTS nakha_orders (
   customer_phone TEXT NOT NULL,
   address_line1 TEXT NOT NULL,
   address_line2 TEXT NOT NULL DEFAULT '',
+  area TEXT NOT NULL DEFAULT '',
+  landmark TEXT NOT NULL DEFAULT '',
   city TEXT NOT NULL,
   state TEXT NOT NULL,
   pincode CHAR(6) NOT NULL,
+  delivery_instructions TEXT NOT NULL DEFAULT '',
   subtotal_paise INTEGER NOT NULL CHECK (subtotal_paise = 99900),
   shipping_paise INTEGER NOT NULL CHECK (shipping_paise > 0),
   courier_company_id INTEGER NOT NULL,
@@ -32,6 +35,10 @@ CREATE TABLE IF NOT EXISTS nakha_orders (
   paid_at TIMESTAMPTZ,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE nakha_orders ADD COLUMN IF NOT EXISTS area TEXT NOT NULL DEFAULT '';
+ALTER TABLE nakha_orders ADD COLUMN IF NOT EXISTS landmark TEXT NOT NULL DEFAULT '';
+ALTER TABLE nakha_orders ADD COLUMN IF NOT EXISTS delivery_instructions TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS nakha_orders_status_updated_at_idx
   ON nakha_orders (status, updated_at);

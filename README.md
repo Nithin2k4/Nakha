@@ -136,9 +136,11 @@ public/images/products/    Product and hero photography
   combined-package dimensions are measured.
 - In live mode, a successful payment creates a prepaid order in Shiprocket.
   Courier assignment and pickup scheduling still need to be completed there.
-- Checkout order records contain the customer's contact and delivery details.
-  Restrict access to the connected database and publish appropriate privacy,
-  payment, and returns information before enabling production checkout.
+- Checkout order records contain the customer's contact and delivery details,
+  including area, landmark, and delivery instructions. A shopper can optionally
+  save their default delivery address in their browser. Restrict access to the
+  connected database and publish appropriate privacy, payment, and returns
+  information before enabling production checkout.
 - Returns and full brand-story content are not configured.
 - The supplied product archive has eleven distinct design images for twelve
   listings. Ruby Solstice temporarily reuses the Velvet Rouge photo until its
@@ -178,8 +180,10 @@ Postgres database through the Vercel Marketplace.
 
 1. Create a Vercel project connected to this repository. Use `npm run build`
    as the build command and `dist` as the output directory.
-2. Add a Neon Postgres integration in Vercel. Run `database/schema.sql` once
-   in the Neon SQL editor to create the order and rate-limit tables.
+2. Add a Neon Postgres integration in Vercel. Run `database/schema.sql` in the
+   Neon SQL editor to create the order and rate-limit tables. The script also
+   adds new delivery-address columns to an existing order table, so rerun it
+   when applying schema updates.
 3. In Shiprocket, create an API user with a unique email under **Settings → API**
    and configure the Uppal, Hyderabad pickup address. Use the exact pickup-location name
    Shiprocket shows in the `SHIPROCKET_PICKUP_LOCATION` setting.
