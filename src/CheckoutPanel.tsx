@@ -148,8 +148,8 @@ export default function CheckoutPanel({
     }
   })
   const { customer, isDefaultAddress } = checkoutDetails
-  const estimatedShipping = customer.pincode.length === 6
-    ? customer.pincode.startsWith('50') ? 91 : 114
+  const estimatedShipping = customer.state
+    ? customer.state === 'Telangana' ? 91 : 114
     : null
   const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([])
   const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null)
@@ -244,7 +244,11 @@ export default function CheckoutPanel({
       const response = await fetch(`${checkoutApiBaseUrl}/api/shipping-rates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pincode: customer.pincode, quantity: totalQuantity }),
+        body: JSON.stringify({
+          pincode: customer.pincode,
+          state: customer.state,
+          quantity: totalQuantity,
+        }),
       })
       const payload = await readResponse<{ options: ShippingOption[] }>(response)
       setShippingOptions(payload.options)
@@ -434,7 +438,7 @@ export default function CheckoutPanel({
         </button>
       </div>
       <p className="checkout-country-note">
-        Domestic delivery is ₹91 within Telangana (PIN codes 50xxxx) and ₹114 in other states,
+        Domestic delivery is ₹91 within Telangana and ₹114 in other states,
         charged once per order regardless of set quantity.
       </p>
       {!available && (

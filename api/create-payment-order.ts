@@ -50,6 +50,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const selectedOption = verifyShippingQuote(
       body.quoteToken,
       customer.pincode,
+      customer.state,
       courierCompanyId,
     )
 

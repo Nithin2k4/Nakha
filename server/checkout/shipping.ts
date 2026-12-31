@@ -19,6 +19,7 @@ export type ShippingOption = {
 
 type ShippingQuote = {
   pincode: string
+  state: string
   courierCompanyId: number
   courierName: string
   shippingAmountRupees: number
@@ -53,9 +54,16 @@ type ShiprocketCreateOrderResponse = {
 let cachedShiprocketToken: string | undefined
 let shiprocketTokenExpiresAt = 0
 
-export async function getShippingOptions(pincode: string, quantity: number): Promise<ShippingOption[]> {
+export async function getShippingOptions(
+  pincode: string,
+  state: string,
+  quantity: number,
+): Promise<ShippingOption[]> {
   if (!/^\d{6}$/.test(pincode)) {
     throw new ApiError('Enter a valid six-digit Indian PIN code.', 400)
+  }
+  if (!state.trim() || state.length > 80) {
+    throw new ApiError('Choose a valid delivery state.', 400)
   }
   if (
     !Number.isSafeInteger(quantity) ||
@@ -86,7 +94,7 @@ export async function getShippingOptions(pincode: string, quantity: number): Pro
   )
 
   const payload = await readShiprocketJson<ShiprocketRateResponse>(response)
-  const shippingAmountRupees = getShippingAmount(pincode)
+  const shippingAmountRupees = getShippingAmount(state)
   const options = (payload.data?.available_courier_companies ?? [])
     .flatMap((courier): ShippingOption[] => {
       const courierCompanyId = courier.courier_company_id
@@ -106,7 +114,7 @@ export async function getShippingOptions(pincode: string, quantity: number): Pro
           ? `${courier.estimated_delivery_days} days`
           : courier.etd ?? 'To be confirmed',
       }
-      return [{ ...option, quoteToken: createQuoteToken(pincode, option) }]
+      return [{ ...option, quoteToken: createQuoteToken(pincode, state, option) }]
     })
     .sort((left, right) => left.shippingAmountRupees - right.shippingAmountRupees)
 
@@ -120,6 +128,7 @@ export async function getShippingOptions(pincode: string, quantity: number): Pro
 export function verifyShippingQuote(
   token: string,
   pincode: string,
+  state: string,
   courierCompanyId: number,
 ): ShippingOption {
   const [encodedPayload, signature, extra] = token.split('.')
@@ -145,9 +154,10 @@ export function verifyShippingQuote(
 
   if (
     quote.pincode !== pincode ||
+    quote.state !== state ||
     quote.courierCompanyId !== courierCompanyId ||
     !Number.isInteger(quote.shippingAmountRupees) ||
-    quote.shippingAmountRupees !== getShippingAmount(pincode) ||
+    quote.shippingAmountRupees !== getShippingAmount(state) ||
     quote.expiresAt <= Date.now()
   ) {
     throw new ApiError('Shipping quote expired or changed. Please refresh the rates.', 409)
@@ -240,8 +250,8 @@ export async function createShiprocketOrder(order: {
   return String(payload.order_id)
 }
 
-export function getShippingAmount(pincode: string): number {
-  return pincode.startsWith('50') ? 91 : 114
+export function getShippingAmount(state: string): number {
+  return state === 'Telangana' ? 91 : 114
 }
 
 function getShippingPackage(quantity: number) {
@@ -280,6 +290,7 @@ async function getShiprocketToken(): Promise<string> {
 
 function createQuoteToken(
   pincode: string,
+  state: string,
   option: Omit<ShippingOption, 'quoteToken'>,
 ): string {
   const secret = process.env.RAZORPAY_KEY_SECRET
@@ -288,6 +299,7 @@ function createQuoteToken(
   const payload = Buffer.from(JSON.stringify({
     ...option,
     pincode,
+    state,
     expiresAt: Date.now() + 5 * 60 * 1000,
   })).toString('base64url')
   const signature = createHmac('sha256', secret).update(payload).digest('hex')

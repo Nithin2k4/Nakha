@@ -139,10 +139,6 @@ export function validateCustomer(body: Record<string, unknown>): CustomerDetails
   if (!/^\d{6}$/.test(pincode)) {
     throw new ApiError('Enter a valid six-digit Indian PIN code.', 400)
   }
-  if ((state === 'Telangana') !== pincode.startsWith('50')) {
-    throw new ApiError('The selected state does not match the delivery PIN code.', 400)
-  }
-
   return {
     name,
     email,

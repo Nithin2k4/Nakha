@@ -28,15 +28,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const body = await readJsonBody(req)
     if (
       typeof body.pincode !== 'string' ||
+      typeof body.state !== 'string' ||
       typeof body.quantity !== 'number' ||
       !Number.isSafeInteger(body.quantity) ||
       body.quantity < 1
     ) {
-      sendJson(res, 400, { error: 'Enter a destination PIN code and valid order quantity.' })
+      sendJson(res, 400, { error: 'Enter a delivery state, PIN code, and valid order quantity.' })
       return
     }
 
-    const options = await getShippingOptions(body.pincode, body.quantity)
+    const options = await getShippingOptions(body.pincode, body.state, body.quantity)
     sendJson(res, 200, { options })
   } catch (error) {
     sendApiError(res, error)
