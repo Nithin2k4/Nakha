@@ -1,11 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { checkoutApiBaseUrl } from './checkoutConfig'
+import { setPrice } from './catalog'
+
+type CheckoutItem = {
+  productId: number
+  name: string
+  image: string
+  quantity: number
+}
 
 type CheckoutPanelProps = {
   available: boolean
   publicKeyId: string
-  productId: number
-  productName: string
+  items: CheckoutItem[]
+  subtotal: number
   onClose: () => void
 }
 
@@ -126,10 +134,12 @@ const indianStates = [
 export default function CheckoutPanel({
   available,
   publicKeyId,
-  productId,
-  productName,
+  items,
+  subtotal,
   onClose,
 }: CheckoutPanelProps) {
+  const totalQuantity = items.reduce((total, item) => total + item.quantity, 0)
+  const productNames = items.map((item) => item.name)
   const [checkoutDetails, setCheckoutDetails] = useState(() => {
     const savedAddress = readDefaultAddress()
     return {
@@ -138,6 +148,9 @@ export default function CheckoutPanel({
     }
   })
   const { customer, isDefaultAddress } = checkoutDetails
+  const estimatedShipping = customer.pincode.length === 6
+    ? customer.pincode.startsWith('50') ? 91 : 114
+    : null
   const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([])
   const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null)
   const [loadingRates, setLoadingRates] = useState(false)
@@ -150,6 +163,48 @@ export default function CheckoutPanel({
 
   const selectedOption = shippingOptions.find(
     (option) => option.courierCompanyId === selectedCourierId,
+  )
+  const orderSummary = (
+    <div className="checkout-order-summary">
+      {items.map((item) => (
+        <div className="checkout-order-product" key={item.productId}>
+          <img src={item.image} alt="" />
+          <div>
+            <strong>{item.name}</strong>
+            <span>Press-on nail set · Qty {item.quantity}</span>
+          </div>
+          <strong>₹{setPrice * item.quantity}</strong>
+        </div>
+      ))}
+      <dl>
+        <div>
+          <dt>Items</dt>
+          <dd>₹{subtotal}</dd>
+        </div>
+        <div>
+          <dt>Delivery</dt>
+          <dd>
+            {selectedOption
+              ? `₹${selectedOption.shippingAmountRupees}`
+              : estimatedShipping !== null
+                ? `₹${estimatedShipping}`
+              : available
+                ? 'Calculated after address'
+                : 'Not configured'}
+          </dd>
+        </div>
+        <div className="checkout-order-total">
+          <dt>Order total</dt>
+          <dd>
+            {selectedOption
+              ? `₹${subtotal + selectedOption.shippingAmountRupees}`
+              : estimatedShipping !== null
+                ? `₹${subtotal + estimatedShipping}`
+                : `₹${subtotal} + delivery`}
+          </dd>
+        </div>
+      </dl>
+    </div>
   )
 
   const updateCustomer = (field: keyof CustomerDetails, value: string) => {
@@ -189,7 +244,7 @@ export default function CheckoutPanel({
       const response = await fetch(`${checkoutApiBaseUrl}/api/shipping-rates`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pincode: customer.pincode }),
+        body: JSON.stringify({ pincode: customer.pincode, quantity: totalQuantity }),
       })
       const payload = await readResponse<{ options: ShippingOption[] }>(response)
       setShippingOptions(payload.options)
@@ -217,8 +272,7 @@ export default function CheckoutPanel({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          productId,
-          quantity: 1,
+          items: items.map(({ productId, quantity }) => ({ productId, quantity })),
           courierCompanyId: selectedOption.courierCompanyId,
           quoteToken: selectedOption.quoteToken,
           clientKeyId: publicKeyId,
@@ -249,7 +303,7 @@ export default function CheckoutPanel({
       amount: paymentOrder.amount,
       currency: paymentOrder.currency,
       name: 'Nakha',
-      description: `${productName} · one press-on nail set`,
+      description: `${productNames.join(', ')} · ${totalQuantity} set${totalQuantity === 1 ? '' : 's'}`,
       order_id: paymentOrder.orderId,
       prefill: {
         name: customer.name,
@@ -302,6 +356,7 @@ export default function CheckoutPanel({
       <section className="checkout-panel checkout-address-preview" aria-live="polite">
         <p className="eyebrow">Delivery address</p>
         <h3>Address details ready</h3>
+        {orderSummary}
         <address>
           <strong>{customer.name}</strong>
           <span>{customer.addressLine1}</span>
@@ -316,8 +371,8 @@ export default function CheckoutPanel({
           )}
         </address>
         <p>
-          This is only an address preview. Shipping rates and order placement are not available
-          until checkout is configured.
+          This is only an address preview. Courier validation, payment, and order placement require
+          checkout configuration.
         </p>
         <button
           className="checkout-rate-button"
@@ -379,14 +434,16 @@ export default function CheckoutPanel({
         </button>
       </div>
       <p className="checkout-country-note">
-        Enter the address where you would like your Nakha order delivered. Delivery is available
-        within India.
+        Domestic delivery is ₹91 within Telangana (PIN codes 50xxxx) and ₹114 in other states,
+        charged once per order regardless of set quantity.
       </p>
       {!available && (
         <p className="checkout-country-note">
-          You can preview your address now. Shipping rates and order placement are not configured yet.
+          You can preview your address and fixed delivery charge. Courier validation, payment, and
+          order placement are not configured yet.
         </p>
       )}
+      {orderSummary}
 
       <form className="checkout-form" onSubmit={(event) => void getRates(event)}>
         <label>
@@ -554,7 +611,7 @@ export default function CheckoutPanel({
           {selectedOption && (
             <div className="checkout-total">
               <span>Total including shipping</span>
-              <strong>₹{999 + selectedOption.shippingAmountRupees}</strong>
+              <strong>₹{subtotal + selectedOption.shippingAmountRupees}</strong>
             </div>
           )}
           <button

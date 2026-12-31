@@ -86,7 +86,7 @@ const isCartLine = (value: unknown): value is CartLine =>
   products.some((product) => product.id === value.productId) &&
   'quantity' in value &&
   typeof value.quantity === 'number' &&
-  Number.isInteger(value.quantity) &&
+  Number.isSafeInteger(value.quantity) &&
   value.quantity > 0
 
 const readStoredCart = (): CartLine[] => {
@@ -1003,16 +1003,10 @@ function App() {
                 <div className="cart-summary">
                   <div><span>Subtotal</span><strong>{formatPrice(cartTotal)}</strong></div>
                   <p>
-                    {checkoutAvailable
-                      ? 'Domestic shipping is calculated from your destination. Online checkout supports one set per order in India.'
-                      : 'Domestic shipping rates are being configured. Online checkout supports one set per order in India.'}{' '}
+                    Flat delivery per order: ₹91 within Telangana, ₹114 for other states. Add as
+                    many sets as you like.{' '}
                     <a href="./shipping.html">See shipping details</a>.
                   </p>
-                  {cartCount !== 1 && (
-                    <p className="checkout-status-note">
-                      Checkout currently supports one set per order. Adjust your bag to continue.
-                    </p>
-                  )}
                   {!checkoutAvailable && (
                     <p className="checkout-status-note">
                       Enter your delivery details now; shipping rates and order placement are not
@@ -1025,7 +1019,6 @@ function App() {
                   <button
                     className="checkout-button"
                     type="button"
-                    disabled={cartCount !== 1}
                     onClick={() => setCheckoutOpen((current) => !current)}
                   >
                     {checkoutAvailable ? 'Checkout' : 'Add delivery details'}
@@ -1034,12 +1027,17 @@ function App() {
                     Continue exploring
                   </button>
                 </div>
-                {checkoutOpen && cartCount === 1 && cartProducts[0] && (
+                {checkoutOpen && cartProducts.length > 0 && (
                   <CheckoutPanel
                     available={checkoutAvailable}
                     publicKeyId={checkoutKeyId}
-                    productId={cartProducts[0].productId}
-                    productName={cartProducts[0].product.name}
+                    items={cartProducts.map(({ productId, product, quantity }) => ({
+                      productId,
+                      name: product.name,
+                      image: product.image,
+                      quantity,
+                    }))}
+                    subtotal={cartTotal}
                     onClose={() => setCheckoutOpen(false)}
                   />
                 )}

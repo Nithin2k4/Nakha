@@ -18,6 +18,12 @@ export const productNames = [
   'Ruby Solstice',
 ] as const
 
+export type OrderItem = {
+  productId: number
+  productName: string
+  quantity: number
+}
+
 export type CustomerDetails = {
   name: string
   email: string
@@ -39,6 +45,7 @@ export type OrderRecord = {
   status: string
   product_id: number
   product_name: string
+  order_items: OrderItem[]
   customer_name: string
   customer_email: string
   customer_phone: string
@@ -55,6 +62,48 @@ export type OrderRecord = {
   courier_company_id: number
   courier_name: string
   shiprocket_order_id: string | null
+}
+
+export function validateOrderItems(value: unknown): OrderItem[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > productNames.length) {
+    throw new ApiError('Add at least one valid set to your order.', 400)
+  }
+
+  const seenProductIds = new Set<number>()
+  let subtotalPaise = 0
+  const items = value.map((entry) => {
+    if (!entry || typeof entry !== 'object') {
+      throw new ApiError('Order items are invalid.', 400)
+    }
+
+    const item = entry as Record<string, unknown>
+    const productId = item.productId
+    const quantity = item.quantity
+    if (
+      typeof productId !== 'number' ||
+      !Number.isInteger(productId) ||
+      productId < 1 ||
+      productId > productNames.length ||
+      typeof quantity !== 'number' ||
+      !Number.isSafeInteger(quantity) ||
+      quantity < 1 ||
+      seenProductIds.has(productId)
+    ) {
+      throw new ApiError('Choose valid products and quantities for your order.', 400)
+    }
+
+    seenProductIds.add(productId)
+    subtotalPaise += quantity * 99_900
+    if (!Number.isSafeInteger(subtotalPaise)) {
+      throw new ApiError('The order total is too large to process.', 400)
+    }
+    return {
+      productId,
+      productName: productNames[productId - 1],
+      quantity,
+    }
+  })
+  return items
 }
 
 export function validateCustomer(body: Record<string, unknown>): CustomerDetails {
@@ -90,6 +139,9 @@ export function validateCustomer(body: Record<string, unknown>): CustomerDetails
   if (!/^\d{6}$/.test(pincode)) {
     throw new ApiError('Enter a valid six-digit Indian PIN code.', 400)
   }
+  if ((state === 'Telangana') !== pincode.startsWith('50')) {
+    throw new ApiError('The selected state does not match the delivery PIN code.', 400)
+  }
 
   return {
     name,
@@ -113,7 +165,7 @@ export function createOrderNumber(): string {
 export async function findOrder(razorpayOrderId: string): Promise<OrderRecord | null> {
   const sql = database()
   const rows = await sql`
-    SELECT order_number, razorpay_order_id, status, product_id, product_name,
+    SELECT order_number, razorpay_order_id, status, product_id, product_name, order_items,
       customer_name, customer_email, customer_phone, address_line1, address_line2,
       area, landmark, city, state, pincode, delivery_instructions, subtotal_paise,
       shipping_paise, courier_company_id, courier_name, shiprocket_order_id, checkout_mode
@@ -160,8 +212,9 @@ export async function fulfillPaidOrder(order: OrderRecord): Promise<
   try {
     const shiprocketOrderId = await createShiprocketOrder({
       orderNumber: order.order_number,
-      productId: order.product_id,
-      productName: order.product_name,
+      items: order.order_items,
+      quantity: order.order_items.reduce((total, item) => total + item.quantity, 0),
+      subtotalRupees: Math.ceil(order.subtotal_paise / 100),
       customerName: order.customer_name,
       email: order.customer_email,
       phone: order.customer_phone,

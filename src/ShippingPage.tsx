@@ -47,9 +47,9 @@ export default function ShippingPage() {
             <span>03</span>
             <h2>Shipping charges</h2>
             <p>
-              Domestic courier rates are shown at checkout when online checkout
-              is available. International shipping is quoted separately.
-              Estimates are based on Uppal, Hyderabad — 500098.
+              Flat domestic delivery is ₹91 within Telangana and ₹114 for
+              other Indian states, charged once per order regardless of the
+              number of sets. International shipping is quoted separately.
             </p>
           </article>
           <article className="shipping-detail-card">

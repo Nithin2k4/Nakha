@@ -53,21 +53,29 @@ type ShiprocketCreateOrderResponse = {
 let cachedShiprocketToken: string | undefined
 let shiprocketTokenExpiresAt = 0
 
-export async function getShippingOptions(pincode: string): Promise<ShippingOption[]> {
+export async function getShippingOptions(pincode: string, quantity: number): Promise<ShippingOption[]> {
   if (!/^\d{6}$/.test(pincode)) {
     throw new ApiError('Enter a valid six-digit Indian PIN code.', 400)
   }
+  if (
+    !Number.isSafeInteger(quantity) ||
+    quantity < 1 ||
+    !Number.isSafeInteger(quantity * 99_900)
+  ) {
+    throw new ApiError('Choose a valid order quantity.', 400)
+  }
 
   const token = await getShiprocketToken()
+  const parcel = getShippingPackage(quantity)
   const query = new URLSearchParams({
     pickup_postcode: '500098',
     delivery_postcode: pincode,
     cod: '0',
-    weight: String(shippingPackage.weightKg),
-    length: String(shippingPackage.lengthCm),
-    breadth: String(shippingPackage.breadthCm),
-    height: String(shippingPackage.heightCm),
-    declared_value: '999',
+    weight: String(parcel.weightKg),
+    length: String(parcel.lengthCm),
+    breadth: String(parcel.breadthCm),
+    height: String(parcel.heightCm),
+    declared_value: String(quantity * 999),
   })
   const response = await fetch(
     `https://apiv2.shiprocket.in/v1/external/courier/serviceability/?${query}`,
@@ -78,16 +86,14 @@ export async function getShippingOptions(pincode: string): Promise<ShippingOptio
   )
 
   const payload = await readShiprocketJson<ShiprocketRateResponse>(response)
+  const shippingAmountRupees = getShippingAmount(pincode)
   const options = (payload.data?.available_courier_companies ?? [])
     .flatMap((courier): ShippingOption[] => {
-      const rate = Number(courier.rate)
       const courierCompanyId = courier.courier_company_id
       if (
         typeof courierCompanyId !== 'number' ||
         !Number.isInteger(courierCompanyId) ||
-        !courier.courier_name ||
-        !Number.isFinite(rate) ||
-        rate <= 0
+        !courier.courier_name
       ) {
         return []
       }
@@ -95,7 +101,7 @@ export async function getShippingOptions(pincode: string): Promise<ShippingOptio
       const option = {
         courierCompanyId,
         courierName: courier.courier_name,
-        shippingAmountRupees: Math.ceil(rate),
+        shippingAmountRupees,
         estimatedDelivery: courier.estimated_delivery_days
           ? `${courier.estimated_delivery_days} days`
           : courier.etd ?? 'To be confirmed',
@@ -141,7 +147,7 @@ export function verifyShippingQuote(
     quote.pincode !== pincode ||
     quote.courierCompanyId !== courierCompanyId ||
     !Number.isInteger(quote.shippingAmountRupees) ||
-    quote.shippingAmountRupees <= 0 ||
+    quote.shippingAmountRupees !== getShippingAmount(pincode) ||
     quote.expiresAt <= Date.now()
   ) {
     throw new ApiError('Shipping quote expired or changed. Please refresh the rates.', 409)
@@ -158,8 +164,9 @@ export function verifyShippingQuote(
 
 export async function createShiprocketOrder(order: {
   orderNumber: string
-  productId: number
-  productName: string
+  items: Array<{ productId: number; productName: string; quantity: number }>
+  quantity: number
+  subtotalRupees: number
   customerName: string
   email: string
   phone: string
@@ -174,6 +181,7 @@ export async function createShiprocketOrder(order: {
   shippingAmountRupees: number
 }): Promise<string> {
   const token = await getShiprocketToken()
+  const parcel = getShippingPackage(order.quantity)
   const pickupLocation = process.env.SHIPROCKET_PICKUP_LOCATION
   if (!pickupLocation) {
     throw new Error('SHIPROCKET_PICKUP_LOCATION is not configured.')
@@ -209,19 +217,19 @@ export async function createShiprocketOrder(order: {
       billing_email: order.email,
       billing_phone: Number(order.phone),
       shipping_is_billing: true,
-      order_items: [{
-        name: order.productName,
-        sku: `NAKHA-${order.productId}`,
-        units: 1,
+      order_items: order.items.map((item) => ({
+        name: item.productName,
+        sku: `NAKHA-${item.productId}`,
+        units: item.quantity,
         selling_price: 999,
-      }],
+      })),
       payment_method: 'Prepaid',
       shipping_charges: order.shippingAmountRupees,
-      sub_total: 999,
-      length: shippingPackage.lengthCm,
-      breadth: shippingPackage.breadthCm,
-      height: shippingPackage.heightCm,
-      weight: shippingPackage.weightKg,
+      sub_total: order.subtotalRupees,
+      length: parcel.lengthCm,
+      breadth: parcel.breadthCm,
+      height: parcel.heightCm,
+      weight: parcel.weightKg,
     }),
     signal: AbortSignal.timeout(12_000),
   })
@@ -230,6 +238,18 @@ export async function createShiprocketOrder(order: {
     throw new Error('Shiprocket did not return an order ID.')
   }
   return String(payload.order_id)
+}
+
+export function getShippingAmount(pincode: string): number {
+  return pincode.startsWith('50') ? 91 : 114
+}
+
+function getShippingPackage(quantity: number) {
+  return {
+    ...shippingPackage,
+    weightKg: shippingPackage.weightKg * quantity,
+    heightCm: shippingPackage.heightCm * quantity,
+  }
 }
 
 async function getShiprocketToken(): Promise<string> {

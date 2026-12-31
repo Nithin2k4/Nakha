@@ -119,21 +119,21 @@ public/images/products/    Product and hero photography
   prepares an email to Nakha. Reviews are not displayed until reviewed by the
   brand; no customer ratings or testimonials are fabricated.
 - The shopping bag supports adding products and changing quantities. Checkout
-  supports one set per order and Indian destinations only; other quantities
-  and international orders must be handled separately.
+  supports multiple sets per order for Indian destinations. Domestic delivery
+  is charged once per order: ₹91 within Telangana and ₹114 for other states.
 - Account login and newsletter signup are not configured.
 - Customer support details are configured for WhatsApp `9553242864`, email
   `srijaaduvala@gmail.com`, Instagram `@nakhaa_10`, and the Uppal, Hyderabad
   location. Support is presented as available 24 hours.
 - The shipping page lists India and international delivery coverage, 5–7
-  business-day estimates, destination-based quotes, and the no-COD policy.
-- The checkout code is set up to use Shiprocket for domestic courier quotes,
+  business-day estimates, flat domestic shipping charges, and the no-COD policy.
+- The checkout code is set up to use Shiprocket for domestic courier serviceability,
   Razorpay for payment, and a Neon Postgres database connected through Vercel
   for order records. Checkout remains disabled until these services are
   configured and tested.
-- The current package profile is one packed set at 100 g and 20 × 10 × 20 cm.
-  Checkout intentionally rejects orders with more than one set until the
-  combined-package dimensions are measured.
+- The package profile estimates each set at 100 g and 20 × 10 × 20 cm. For
+  multi-set Shiprocket quotes, weight and parcel height scale by set quantity;
+  verify the combined packed dimensions before production fulfillment.
 - In live mode, a successful payment creates a prepaid order in Shiprocket.
   Courier assignment and pickup scheduling still need to be completed there.
 - Checkout order records contain the customer's contact and delivery details,
@@ -182,8 +182,8 @@ Postgres database through the Vercel Marketplace.
    as the build command and `dist` as the output directory.
 2. Add a Neon Postgres integration in Vercel. Run `database/schema.sql` in the
    Neon SQL editor to create the order and rate-limit tables. The script also
-   adds new delivery-address columns to an existing order table, so rerun it
-   when applying schema updates.
+   adds order-item and delivery-address columns and updates the subtotal
+   constraint, so rerun it when applying schema updates.
 3. In Shiprocket, create an API user with a unique email under **Settings → API**
    and configure the Uppal, Hyderabad pickup address. Use the exact pickup-location name
    Shiprocket shows in the `SHIPROCKET_PICKUP_LOCATION` setting.
